@@ -361,6 +361,19 @@ export default function UserDashboard({ userName }) {
     );
   }
 
+  useEffect(() => {
+    if (!selectedSlot) return;
+    window.history.pushState({ slotOpen: true }, "");
+    const onPopState = () => {
+      setSelectedSlot(null);
+      setShowBookingForm(false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [selectedSlot]);
+
   return (
     <>
       <SlotDetails
