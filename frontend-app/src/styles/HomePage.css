@@ -1,0 +1,59 @@
+.home-container {
+  padding: 20px 40px 40px 40px; 
+  text-align: center;
+  min-height: 100vh;
+  background: 
+    linear-gradient(rgba(246, 244, 241, 0.7), rgba(246, 244, 241, 0.7)),
+    url("Mahakhumbha.jpg") no-repeat center center fixed;
+  background-size: cover;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start; 
+  align-items: center;
+}
+
+.home-title {
+  font-size: 32px;
+  font-weight: bold;
+  color: var(--primary-color);
+  margin-bottom: 15px;
+}
+
+.home-subtitle {
+  font-size: 18px;
+  color: var(--text-dark);
+  margin-bottom: 25px;
+}
+
+.home-btn {
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: bold;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--primary-color);
+  color: white;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+.home-btn:hover {
+  background-color: var(--primary-hover);
+}
+
+.home-image-container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px; 
+}
+
+.home-image {
+  max-width: 400px;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  object-fit: cover;
+  margin-top: 15px;
+  margin-bottom: 30px;
+}

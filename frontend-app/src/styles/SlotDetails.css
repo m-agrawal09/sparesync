@@ -1,0 +1,138 @@
+.slotdetails-wrapper {
+  background: 
+    linear-gradient(rgba(246, 244, 241, 0.7), rgba(246, 244, 241, 0.7)),
+    url("Mahakhumbha.jpg") no-repeat center center fixed;
+  background-size: cover;
+  min-height: 100vh;
+  padding: 20px;
+  color: #fff;
+}
+
+.back-button {
+  background: #800000;
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  margin-bottom: 15px;
+}
+.back-button:hover {
+  background: #a00000;
+}
+
+.slot-details {
+  display: flex;
+  gap: 20px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.details-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 15px;
+}
+.details-table td {
+  border: 1px solid #ccc;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.details-table td:first-child {
+  font-weight: bold;
+  width: 40%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.slot-images img {
+  max-width: 120px;
+  border-radius: 8px;
+  margin: 5px;
+  border: 2px solid #fff;
+}
+
+.slot-map {
+  flex: 1;
+}
+.map-container {
+  z-index: 0;
+  padding-top: 90px;
+  height: 300px;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.booking-section {
+  margin-top: 30px;   
+}
+
+.payment-section {
+  margin-top: 20px;
+  padding: 15px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 10px;
+}
+.rfid-input {
+  display: block;
+  margin: 10px 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: none;
+}
+.payment-btn {
+  background: #006600;
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.payment-btn:hover {
+  background: #009900;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-content {
+  background: #fff;
+  color: #000;
+  padding: 25px;
+  border-radius: 12px;
+  text-align: center;
+}
+.success-btn {
+  z-index: 1;
+  background: #800000;
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  margin-top: 10px;
+}
+.success-btn:hover {
+  background: #a00000;
+}
+
+
+@media (max-width: 480px) {
+.slot-details {
+  display: flex;
+  flex-direction: column;
+}
+
+}
