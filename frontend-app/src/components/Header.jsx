@@ -23,12 +23,11 @@ const Header = ({ logoSrc }) => {
     <header className="app-header">
       <div className="header-left">
         <img
-          src="/Logo.png"
+          src="/SpareSync%20Industrial%20Inventory%20Logo.png"
           alt="Logo"
           className="header-logo"
-          style={{ width: "20%", height: "auto" }}
         />
-        <h1 style={{ fontSize: `${fontSize}px` }}>{t.title}</h1>
+        <h1 style={{ fontSize: `${Math.max(1, fontSize / 16) * 1.1}rem` }}>{t.title}</h1>
       </div>
 
       <div className="header-right">
@@ -46,9 +45,9 @@ const Header = ({ logoSrc }) => {
         <button onClick={() => (window.location.href = "/analysis")}>{t.analysis}</button>
 
         <div className="font-controls">
-          <button onClick={() => changeFontSize(fontSize + 2)}>A+</button>
+          <button onClick={() => changeFontSize(Math.min(24, fontSize + 2))}>A+</button>
           <button onClick={() => changeFontSize(16)}>A</button>
-          <button onClick={() => changeFontSize(fontSize - 2)}>A-</button>
+          <button onClick={() => changeFontSize(Math.max(12, fontSize - 2))}>A-</button>
         </div>
 
         <LanguageSelector />

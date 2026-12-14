@@ -21,7 +21,7 @@ export default function Analysis() {
   }, [images.length]);
 
   return (
-    <Layout logoSrc="/images/logo.png">
+    <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
       <div className="analysis-container">
         <h2 className="analysis-title">Industrial Zone Demand and Logistics Analysis</h2>
 

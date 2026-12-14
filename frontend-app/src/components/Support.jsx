@@ -32,7 +32,7 @@ const Support = () => {
   };
 
   return (
-    <Layout logoSrc="/images/logo.png">
+    <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
     <div className="support-page">
       <div className="support-container">
         <h2 className="support-title">{t.title}</h2>

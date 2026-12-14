@@ -3,17 +3,17 @@
   "name": "SpareSync Industrial Spare Parts Network",
   "icons": [
     {
-      "src": "favicon.ico",
+      "src": "SpareSync%20icon.png",
       "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "type": "image/png"
     },
     {
-      "src": "app_logo.png",
+      "src": "SpareSync%20Industrial%20Inventory%20Logo.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "icon.png",
+      "src": "SpareSync%20icon.png",
       "type": "image/png",
       "sizes": "512x512"
     }

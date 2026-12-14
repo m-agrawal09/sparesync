@@ -131,7 +131,7 @@ export default function AuthPage() {
   // ✅ 8. DASHBOARD RENDERING (moved up)
   if (dashboardRole === "host") {
     return (
-      <Layout logoSrc="/Logo.png">
+      <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
         <HostDashboard userName={userName} />
       </Layout>
     );
@@ -139,7 +139,7 @@ export default function AuthPage() {
   
   if (dashboardRole === "user") {
     return (
-      <Layout logoSrc="/Logo.png">
+      <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
         <UserDashboard userName={userName} />
       </Layout>
     );
@@ -148,7 +148,7 @@ export default function AuthPage() {
   
 
   return (
-    <Layout logoSrc="/Logo.png">
+    <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
       <div className="auth-container">
         <div className="auth-card">
           <h1 className="auth-title">{isRegister ? t.register : t.login}</h1>

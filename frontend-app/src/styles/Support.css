@@ -1,80 +1,88 @@
 .support-page {
-    padding: 20px 40px 40px 40px;
-    min-height: 100vh;
-    background:
-      linear-gradient(rgba(246, 244, 241, 0.7), rgba(246, 244, 241, 0.7)),
-      url("Mahakhumbha.jpg") no-repeat center center fixed;
-    background-size: cover;
-  
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    text-align: center;
+  padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2.5rem);
+  min-height: 100dvh;
+  background:
+    linear-gradient(rgba(246, 244, 241, 0.7), rgba(246, 244, 241, 0.7)),
+    url("Warehouse.png") no-repeat center center fixed;
+  background-size: cover;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: center;
+}
+
+.support-container {
+  width: min(100%, 28rem);
+}
+
+.support-title {
+  font-size: clamp(1.4rem, 3.5vw, 2rem);
+  font-weight: bold;
+  color: var(--primary-color);
+  margin-bottom: 0.9rem;
+}
+
+.support-subtitle {
+  font-size: clamp(0.95rem, 2vw, 1.125rem);
+  color: var(--text-dark);
+  margin-bottom: 1.5rem;
+}
+
+.support-form {
+  background-color: rgba(255, 255, 255, 0.85);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border-radius: 0.625rem;
+  width: 100%;
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.1);
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.support-form input,
+.support-form textarea {
+  font-size: 1rem;
+  color: var(--text-dark);
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+  border: 0.0625rem solid #dde2ed;
+  border-radius: 0.5rem;
+  background: #fafafc;
+  resize: vertical;
+  width: 100%;
+}
+
+.support-form textarea {
+  min-height: 7.5rem;
+}
+
+.support-form button {
+  background-color: var(--primary-color);
+  color: white;
+  padding: 0.85rem 1rem;
+  font-weight: 600;
+  font-size: 1.05rem;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.support-form button:hover {
+  background-color: var(--primary-hover);
+}
+
+.support-status {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+@media (max-width: 48rem) {
+  .support-page {
+    background-attachment: scroll;
   }
-  
-  .support-title {
-    font-size: 32px;
-    font-weight: bold;
-    color: var(--primary-color);
-    margin-bottom: 15px;
-  }
-  
-  .support-subtitle {
-    font-size: 18px;
-    color: var(--text-dark);
-    margin-bottom: 25px;
-  }
-  
-  .support-form {
-    background-color: rgba(255, 255, 255, 0.85);
-    padding: 30px 40px;
-    border-radius: 10px;
-    max-width: 450px;
-    width: 100%;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    margin-top: 15px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .support-form input,
-  .support-form textarea {
-    font-size: 16px;
-    color: var(--text-dark);
-    padding: 12px 15px;
-    margin-bottom: 20px;
-    border: 1px solid #dde2ed;
-    border-radius: 8px;
-    background: #fafafc;
-    resize: vertical;
-  }
-  
-  .support-form textarea {
-    min-height: 120px;
-  }
-  
-  .support-form button {
-    background-color: var(--primary-color);
-    color: white;
-    padding: 14px 0;
-    font-weight: 600;
-    font-size: 18px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
-  }
-  
-  .support-form button:hover {
-    background-color: var(--primary-hover);
-  }
-  
-  .support-status {
-    margin-top: 12px;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--primary-color);
-  }
-  
+}

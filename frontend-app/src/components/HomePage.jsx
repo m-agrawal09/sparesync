@@ -12,10 +12,10 @@ export default function HomePage() {
   const t = texts[language];
 
   return (
-    <Layout logoSrc="/images/logo.png">
+    <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
     <div className="home-container">
       <div className="home-image-container">
-        <img src="/Logo.png" alt="Center" className="home-image" />
+        <img src="/SpareSync%20Industrial%20Inventory%20Logo.png" alt="SpareSync Logo" className="home-image" />
       </div>
       <h1 className="home-title">{t.welcome}</h1>
       <p className="home-subtitle">{t.subtitle}</p>

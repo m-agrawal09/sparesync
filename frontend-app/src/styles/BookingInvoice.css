@@ -1,61 +1,72 @@
 .invoice-container {
-  max-width: 400px;
-  margin: 20px auto 0 auto;
-  padding: 20px;
-  border: 2px solid var(--primary-color);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  width: min(100%, 26rem);
+  margin: 1rem auto;
+  background: #ffffff;
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.625rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  box-shadow: 0 0.25rem 0.625rem rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
 }
 
 .invoice-title {
-  font-size: 20px;
-  font-weight: bold;
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.1rem, 2.5vw, 1.3rem);
   color: var(--primary-color);
-  margin-bottom: 15px;
+  text-align: center;
 }
 
 .invoice-line {
-  font-size: 15px;
-  margin-bottom: 8px;
+  font-size: 0.9375rem;
   color: var(--text-dark);
+  padding-bottom: 0.35rem;
+  border-bottom: 0.0625rem solid #eeeeee;
+  word-break: break-word;
 }
 
 .invoice-checkbox {
-  display: block;
-  margin: 15px 0;
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
   color: var(--text-dark);
-}
-
-.invoice-checkbox a {
-  color: var(--primary-color);
-  text-decoration: underline;
-}
-
-.invoice-btn {
-  display: inline-block;
-  padding: 10px 20px;
-  font-size: 15px;
-  border: none;
-  border-radius: 6px;
-  color: white;
-  transition: background 0.3s ease, cursor 0.3s ease;
-}
-
-.invoice-btn.active {
-  background-color: #28a745;
   cursor: pointer;
 }
 
+.invoice-btn {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 0.375rem;
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: white;
+  transition: background-color 0.25s ease, opacity 0.25s ease;
+}
+
+.invoice-btn.active {
+  background-color: var(--primary-color);
+  cursor: pointer;
+}
+
+.invoice-btn.active:hover {
+  background-color: var(--primary-hover);
+}
+
 .invoice-btn.disabled {
-  background-color: #888;
+  background-color: #999999;
   cursor: not-allowed;
+  opacity: 0.75;
 }
 
 .invoice-error {
-  margin-top: 15px;
-  color: red;
-  font-size: 14px;
-  font-weight: bold;
+  color: #721c24;
+  background: #f8d7da;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  text-align: center;
 }

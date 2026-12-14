@@ -1,48 +1,50 @@
 .booking-form {
-  max-width: 400px;
-  margin: auto;
-  padding: 20px;
-  border: 2px solid var(--primary-color);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.95); 
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  width: min(100%, 26rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.94);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border-radius: 0.5rem;
+  border: 0.0625rem solid var(--border-color);
+  box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.08);
 }
 
 .booking-label {
-  display: block;
-  margin-bottom: 12px;
-  font-weight: bold;
-  color: var(--primary-color);
+  font-weight: 600;
+  color: var(--text-dark);
+  font-size: 0.9375rem;
+  text-align: left;
 }
 
 .booking-input {
   width: 100%;
-  padding: 10px;
-  margin-top: 5px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: #fff7f7; 
+  padding: 0.65rem 0.75rem;
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.375rem;
+  background: var(--input-bg);
+  font-size: 0.9375rem;
   color: var(--text-dark);
-  font-size: 14px;
-  box-sizing: border-box;
 }
 
 .booking-input:focus {
   outline: none;
   border-color: var(--primary-color);
-  box-shadow: 0 0 4px rgba(128, 0, 0, 0.4);
+  background: #ffffff;
 }
 
 .booking-btn {
-  display: inline-block;
-  padding: 10px 20px;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 0.375rem;
   background-color: var(--primary-color);
   color: white;
-  font-size: 15px;
-  border: none;
-  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: bold;
   cursor: pointer;
-  transition: background 0.3s ease;
+  transition: background-color 0.25s ease;
+  width: 100%;
 }
 
 .booking-btn:hover {
@@ -50,15 +52,24 @@
 }
 
 .booking-message {
-  margin-top: 15px;
-  font-size: 14px;
-  font-weight: bold;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 .booking-message.success {
-  color: green;
+  background: #d4edda;
+  color: #155724;
 }
 
-.booking-message.error {
-  color: red;
+.booking-message.error,
+.no-slots-message {
+  background: #f8d7da;
+  color: #721c24;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.375rem;
+  text-align: center;
+  font-size: 0.9rem;
 }

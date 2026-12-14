@@ -1,14 +1,25 @@
 :root {
   --bg-color: #f6f4f1;
-  --primary-color: #b22222; 
-  --primary-hover: #800000; 
+  --primary-color: #b22222;
+  --primary-hover: #800000;
   --text-dark: #333333;
   --text-light: #555;
-  --card-bg: rgba(255, 255, 255, 0.9); 
+  --card-bg: rgba(255, 255, 255, 0.9);
   --border-color: #ccc;
   --accent-color: #b22222;
   --danger-color: #dc3545;
   --input-bg: #f5f5f5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -16,5 +27,13 @@ body {
   font-family: Arial, sans-serif;
   background-color: var(--bg-color);
   color: var(--text-dark);
+  overflow-x: hidden;
+  line-height: 1.5;
 }
 
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+}

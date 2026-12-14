@@ -12,7 +12,7 @@ export default function Contact() {
   const t = texts[language];
 
   return (
-    <Layout logoSrc="/images/logo.png">
+    <Layout logoSrc="/SpareSync%20Industrial%20Inventory%20Logo.png">
     <div className="contact-container">
       <h1 className="contact-title">{t.contactUs}</h1>
       <p className="contact-subtitle">{t.queries}</p>
