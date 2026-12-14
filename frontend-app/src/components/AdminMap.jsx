@@ -59,17 +59,17 @@ const AdminMap = ({ slots, token }) => {
   return (
     <div className="admin-map-section">
       <div className="map-stats">
-        <span>🟢 Available: {totalSlots - totalBooked}</span>
-        <span>🔴 Booked: {totalBooked}</span>
+        <span>🟢 In Stock: {totalSlots - totalBooked}</span>
+        <span>🔴 Held / Requested: {totalBooked}</span>
         <span>📍 Total: {totalSlots}</span>
       </div>
       
       <div className="map-legend">
         <span className="legend-item">
-          <div className="legend-green"></div> Available Slots
+          <div className="legend-green"></div> Available Spare Parts
         </span>
         <span className="legend-item">
-          <div className="legend-red"></div> Booked Slots
+          <div className="legend-red"></div> Requested / Held Parts
         </span>
       </div>
 
@@ -95,11 +95,11 @@ const AdminMap = ({ slots, token }) => {
                   <div className="popup-content">
                     <h4>✅ Available</h4>
                     <p><strong>{slot.address}</strong></p>
-                    <p>Host: {slot.host?.name}</p>
+                    <p>Supplier / Factory Store: {slot.host?.name}</p>
                     <p className="available-slots">
-                      🅿️ {slot.availableSlots}/{slot.totalSlots}
+                      ⚙️ {slot.availableSlots}/{slot.totalSlots}
                     </p>
-                    <p>💰 ₹{slot.price}/day</p>
+                    <p>💰 ₹{slot.price}/unit</p>
                   </div>
                 </Popup>
               </Marker>
@@ -114,13 +114,13 @@ const AdminMap = ({ slots, token }) => {
             >
               <Popup>
                 <div className="popup-content booked">
-                  <h4>🔴 Booked</h4>
+                  <h4>🔴 Held / Requested</h4>
                   <p><strong>{slot.address}</strong></p>
-                  <p>Host: {slot.host?.name}</p>
+                  <p>Supplier / Factory Store: {slot.host?.name}</p>
                   <p className="booked-slots">
-                    🚨 {slot.currentBookings} bookings
+                    🚨 {slot.currentBookings} requests
                   </p>
-                  <p>💰 ₹{slot.price}/day</p>
+                  <p>💰 ₹{slot.price}/unit</p>
                 </div>
               </Popup>
             </Marker>

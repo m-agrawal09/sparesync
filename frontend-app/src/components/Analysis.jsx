@@ -23,7 +23,7 @@ export default function Analysis() {
   return (
     <Layout logoSrc="/images/logo.png">
       <div className="analysis-container">
-        <h2 className="analysis-title">Traffic and Bus Stop Heat Analysis</h2>
+        <h2 className="analysis-title">Industrial Zone Demand and Logistics Analysis</h2>
 
         <div className="slideshow-container">
           <img

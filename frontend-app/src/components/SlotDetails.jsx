@@ -41,7 +41,7 @@ export default function SlotDetails({
       return;
     }
     if (!bookingId) {
-      alert("Booking ID missing. Please complete booking first.");
+      alert("Request ID missing. Please complete part request first.");
       return;
     }
     try {
@@ -124,7 +124,7 @@ export default function SlotDetails({
                 <img
                   key={i}
                   src={`${API_BASE_URL}/api/upload/${img}`}
-                  alt={`Parking slot ${i + 1}`}
+                  alt={`Spare part ${i + 1}`}
                 />
               ))}
             </div>
@@ -191,7 +191,7 @@ export default function SlotDetails({
                 setBookingId(res.data.booking._id);  // Store booking id here
                 setStep(2);
               } catch (error) {
-                alert(error.response?.data.error || "Booking failed");
+                alert(error.response?.data.error || "Part request failed");
               }
             }}
             

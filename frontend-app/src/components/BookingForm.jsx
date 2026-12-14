@@ -48,7 +48,7 @@ export default function BookingForm({
   };
 
   if (maxSlots === 0) {
-    return <p className="no-slots-message">{t.noSlotsAvailable || "No slots available currently"}</p>;
+    return <p className="no-slots-message">{t.noSlotsAvailable || "No spare parts available currently"}</p>;
   }
 
   return (
@@ -113,7 +113,7 @@ export default function BookingForm({
       {bookingMessage && (
         <p
           className={`booking-message ${
-            bookingMessage.startsWith(language === "en" ? "Booking successful" : "बुकिंग सफल")
+            bookingMessage.startsWith(language === "en" ? "Part request" : "अनुरोध सफल")
               ? "success"
               : "error"
           }`}

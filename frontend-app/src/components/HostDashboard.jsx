@@ -197,7 +197,7 @@ export default function HostDashboard({ userName }) {
     console.log(hostId);
     if (!hostId) {
       console.error("Host ID is missing or invalid.");
-      setMessage("Host ID missing, please login again.");
+      setMessage("Supplier / Factory Store ID missing, please login again.");
       return;
     }
 
@@ -405,7 +405,7 @@ export default function HostDashboard({ userName }) {
                     <img
                       key={i}
                       src={`${API_BASE_URL}/api/upload/${fileId}`}
-                      alt={`Slot ${i}`}
+                      alt={`Part ${i}`}
                       className="slot-preview"
                     />
                   ))}

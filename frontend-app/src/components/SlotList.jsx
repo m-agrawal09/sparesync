@@ -25,7 +25,7 @@ export default function SlotList({ slots, onSelect }) {
                 <img
                   key={fileId}
                   src={`${API_BASE_URL}/api/upload/${fileId}`}
-                  alt="Parking Slot"
+                  alt="Spare Part"
                   className="slot-image"
                   onError={(e) => (e.target.style.display = 'none')} // Hide broken images gracefully
                 />

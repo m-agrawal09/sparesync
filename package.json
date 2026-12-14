@@ -1,7 +1,7 @@
 {
-  "name": "devotee-ease",
+  "name": "sparesync",
   "version": "1.0.0",
-  "description": "Parking Seva",
+  "description": "SpareSync - Industrial Spare Parts Discovery & Inventory",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

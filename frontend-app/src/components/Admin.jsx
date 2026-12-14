@@ -30,7 +30,7 @@ export default function AdminPanel() {
       setHosts(res.data);
     } catch (err) {
       console.error("Hosts error:", err.response?.data);
-      setError("Failed to fetch hosts");
+      setError("Failed to fetch suppliers");
     } finally {
       setLoading(false);
     }
@@ -58,7 +58,7 @@ export default function AdminPanel() {
       setSlots(res.data);
     } catch (err) {
       console.error("Slots error:", err.response?.data);
-      setError("Failed to fetch slots");
+      setError("Failed to fetch spare parts");
     } finally {
       setLoading(false);
     }
@@ -74,7 +74,7 @@ export default function AdminPanel() {
       setBookings(res.data);
     } catch (err) {
       console.error("Bookings error:", err.response?.data);
-      setError("Failed to fetch bookings");
+      setError("Failed to fetch part requests");
     } finally {
       setLoading(false);
     }
@@ -82,53 +82,53 @@ export default function AdminPanel() {
 
   // Approve/Reject host
   const updateHostStatus = async (hostId, status) => {
-    if (!window.confirm(`Mark ${status} this host?`)) return;
+    if (!window.confirm(`Mark ${status} this supplier?`)) return;
     try {
       await axios.put(`${backendURL}/admin/hosts/${hostId}/status`, { status }, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
       fetchHosts();
     } catch (err) {
-      setError("Failed to update host status");
+      setError("Failed to update supplier status");
     }
   };
 
   // NEW: Delete user
   const deleteUser = async (userId) => {
-    if (!window.confirm("Delete this user?")) return;
+    if (!window.confirm("Delete this buyer?")) return;
     try {
       await axios.delete(`${backendURL}/admin/users/${userId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
       fetchUsers();
     } catch (err) {
-      setError("Failed to delete user");
+      setError("Failed to delete buyer");
     }
   };
 
   // Delete slot
   const deleteSlot = async (slotId) => {
-    if (!window.confirm("Delete this parking slot?")) return;
+    if (!window.confirm("Delete this spare part?")) return;
     try {
       await axios.delete(`${backendURL}/admin/slots/${slotId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
       fetchSlots();
     } catch (err) {
-      setError("Failed to delete slot");
+      setError("Failed to delete spare part");
     }
   };
 
   // Cancel booking
   const cancelBooking = async (bookingId) => {
-    if (!window.confirm("Cancel this booking?")) return;
+    if (!window.confirm("Cancel this part request?")) return;
     try {
       await axios.put(`${backendURL}/admin/bookings/${bookingId}/cancel`, {}, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
       fetchBookings();
     } catch (err) {
-      setError("Failed to cancel booking");
+      setError("Failed to cancel part request");
     }
   };
 
@@ -174,13 +174,13 @@ export default function AdminPanel() {
 
         <nav className="tab-nav">
           <button className={`tab-btn ${activeTab === "hosts" ? "active" : ""}`} onClick={() => setActiveTab("hosts")}>
-            Hosts & Users ({hosts.length + users.length})
+            Suppliers / Factory Stores & Buyers ({hosts.length + users.length})
           </button>
           <button className={`tab-btn ${activeTab === "slots" ? "active" : ""}`} onClick={() => setActiveTab("slots")}>
-            Parking Slots ({slots.length})
+            Spare Parts ({slots.length})
           </button>
           <button className={`tab-btn ${activeTab === "bookings" ? "active" : ""}`} onClick={() => setActiveTab("bookings")}>
-            Bookings ({bookings.length})
+            Part Requests ({bookings.length})
           </button>
           <button className={`tab-btn ${activeTab === "map" ? "active" : ""}`} onClick={() => setActiveTab("map")}>
             HeatMap ({slots.length})
@@ -191,14 +191,14 @@ export default function AdminPanel() {
         {/* Hosts & Users Tab - Table Format */}
         {activeTab === "hosts" && (
           <div className="tab-content">
-            <h2>User Management</h2>
+            <h2>Account Management</h2>
             {loading ? (
               <div className="loading">Loading...</div>
             ) : (
               <div className="tables-container">
                 {/* Hosts Table */}
                 <div className="table-section">
-                  <h3>🅿️ Slot Providers ({hosts.length})</h3>
+                  <h3>🏭 Suppliers / Factory Stores ({hosts.length})</h3>
                   <table className="data-table host-table">
                     <thead>
                       <tr>
@@ -240,7 +240,7 @@ export default function AdminPanel() {
 
                 {/* Users Table */}
                 <div className="table-section">
-                  <h3>👤 Regular Users ({users.length})</h3>
+                  <h3>🛠️ Buyers / Maintenance Teams ({users.length})</h3>
                   <table className="data-table user-table">
                     <thead>
                       <tr>
@@ -272,20 +272,20 @@ export default function AdminPanel() {
         {/* Slots Tab - Table Format */}
         {activeTab === "slots" && (
           <div className="tab-content">
-            <h2>All Parking Slots</h2>
+            <h2>All Spare Parts Inventory</h2>
             {loading ? (
-              <div className="loading">Loading slots...</div>
+              <div className="loading">Loading spare parts...</div>
             ) : slots.length === 0 ? (
-              <div className="empty-state">No parking slots found</div>
+              <div className="empty-state">No spare parts found</div>
             ) : (
               <table className="data-table slots-table">
                 <thead>
                   <tr>
                     <th>Image</th>
-                    <th>Address</th>
-                    <th>Slots</th>
+                    <th>Part / Location</th>
+                    <th>Inventory</th>
                     <th>Price</th>
-                    <th>Host</th>
+                    <th>Supplier / Factory Store</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -336,20 +336,20 @@ export default function AdminPanel() {
         {/* Bookings Tab - Keep Existing Table */}
         {activeTab === "bookings" && (
           <div className="tab-content">
-            <h2>Booking History</h2>
+            <h2>Part Request History</h2>
             {loading ? (
-              <div className="loading">Loading bookings...</div>
+              <div className="loading">Loading part requests...</div>
             ) : bookings.length === 0 ? (
-              <div className="empty-state">No bookings found</div>
+              <div className="empty-state">No part requests found</div>
             ) : (
               <table className="data-table bookings-table">
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>User</th>
-                    <th>Address</th>
+                    <th>Buyer / Maintenance Team</th>
+                    <th>Location</th>
                     <th>Dates</th>
-                    <th>Slots</th>
+                    <th>Qty</th>
                     <th>Amount</th>
                     <th>Status</th>
                     <th>Actions</th>

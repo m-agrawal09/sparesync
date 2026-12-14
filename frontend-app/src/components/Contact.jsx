@@ -26,8 +26,8 @@ export default function Contact() {
         </p>
         <p className="contact-info">
           {t.email}{" "}
-          <a className="contact-link" href="mailto:devoteeease@gmail.com">
-            devoteeease@gmail.com
+          <a className="contact-link" href="mailto:sparesync@gmail.com">
+            sparesync@gmail.com
           </a>
         </p>
       </div>

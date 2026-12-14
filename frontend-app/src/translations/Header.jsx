@@ -1,6 +1,6 @@
 const HeaderTranslations = {
   en: {
-    title: "DevoteeEase : Vehicle Parking Service",
+    title: "SpareSync : Industrial Spare Parts & Inventory",
     home: "Home",
     contact: "Contact Us",
     support: "Support",
@@ -8,7 +8,7 @@ const HeaderTranslations = {
     logout: "LogOut",
   },
   hi: {
-    title: "DevoteeEase : वाहन पार्किंग सेवा",
+    title: "SpareSync : औद्योगिक स्पेयर पार्ट्स और इन्वेंटरी सेवा",
     home: "होम",
     contact: "संपर्क करें",
     support: "सहायता",
@@ -16,24 +16,23 @@ const HeaderTranslations = {
     logout: "लॉग आउट",
   },
   or: {
-    title: "DevoteeEase : ଯାନବାହନ ପାର୍କିଙ୍ଗ ସେବା",
+    title: "SpareSync : ଶିଳ୍ପ ସ୍ପେୟାର ପାର୍ଟସ୍ ଏବଂ ଇନଭେଣ୍ଟୋରୀ ସେବା",
     home: "ମୁଖ୍ୟ ପୃଷ୍ଠା",
     contact: "ଆମ ସହିତ ଯୋଗାଯୋଗ",
     support: "ସହଯୋଗ",
     analysis: "ବିଶ୍ଳେଷଣ",
     logout: "ଲଗଆଉଟ୍",
   },
-  
   pa: {
-    title: "DevoteeEase : ਵਾਹਨ ਪਾਰਕਿੰਗ ਸੇਵਾ",
+    title: "SpareSync : ਉਦਯੋਗਿਕ ਸਪੇਅਰ ਪਾਰਟਸ ਅਤੇ ਇਨਵੈਂਟਰੀ ਸੇਵਾ",
     home: "ਘਰ",
     contact: "ਸੰਪਰਕ ਕਰੋ",
     support: "ਸਹਾਇਤਾ",
-    analysis: "ਵਿਸ਼ਲੇਸ਼ਣ",
+    analysis: "ਵਿਸ਼ਲੇਸ਼ਣ",
     logout: "ਲੌਗ ਆਉਟ",
   },
   gu: {
-    title: "DevoteeEase : વાહન પાર્કિંગ સેવા",
+    title: "SpareSync : ઔદ્યોગિક સ્પેર પાર્ટ્સ અને ઇન્વેન્ટરી સેવા",
     home: "ઘર",
     contact: "સંપર્ક કરો",
     support: "સહાયતા",
@@ -41,7 +40,7 @@ const HeaderTranslations = {
     logout: "લૉગ આઉટ",
   },
   mr: {
-    title: "DevoteeEase : वाहन पार्किंग सेवा",
+    title: "SpareSync : औद्योगिक स्पेअर पार्ट्स आणि इन्व्हेंटरी सेवा",
     home: "मुख्य पृष्ठ",
     contact: "संपर्क करा",
     support: "समर्थन",
@@ -49,7 +48,7 @@ const HeaderTranslations = {
     logout: "बाहेर पडा",
   },
   ta: {
-    title: "DevoteeEase : வாகன நிறுத்தும் சேவை",
+    title: "SpareSync : தொழில்துறை உதிரி பாகங்கள் மற்றும் சரக்கு சேவை",
     home: "முகப்பு",
     contact: "தொடர்பு கொள்ளவும்",
     support: "ஆதரவு",
@@ -57,7 +56,7 @@ const HeaderTranslations = {
     logout: "லாக் அவுட்",
   },
   te: {
-    title: "DevoteeEase : వాహన పార్కింగ్ సేవ",
+    title: "SpareSync : పారిశ్రామిక స్పేర్ పార్ట్స్ & ఇన్వెంటరీ సేవ",
     home: "ముఖ్యపేజీ",
     contact: "సంప్రదించండి",
     support: "మద్దతు",
@@ -65,7 +64,7 @@ const HeaderTranslations = {
     logout: "లాగ్ అవుట్",
   },
   bn: {
-    title: "DevoteeEase : যানবাহন পার্কিং সেবা",
+    title: "SpareSync : শিল্প স্পেয়ার পার্টস ও ইনভেন্টরি সেবা",
     home: "হোম",
     contact: "যোগাযোগ করুন",
     support: "সমর্থন",
@@ -73,7 +72,7 @@ const HeaderTranslations = {
     logout: "লগ আউট",
   },
   ur: {
-    title: "DevoteeEase : گاڑی پارکنگ سروس",
+    title: "SpareSync : صنعتی اسپیئر پارٹس اور انوینٹری سروس",
     home: "ہوم",
     contact: "رابطہ کریں",
     support: "مدد",
@@ -81,7 +80,7 @@ const HeaderTranslations = {
     logout: "لاگ آؤٹ",
   },
   kn: {
-    title: "DevoteeEase : ವಾಹನ ಪಾರ್ಕಿಂಗ್ ಸೇವೆ",
+    title: "SpareSync : ಕೈಗಾರಿಕಾ ಸ್ಪೇರ್ ಪಾರ್ಟ್ಸ್ ಮತ್ತು ಇನ್ವೆಂಟರಿ ಸೇವೆ",
     home: "ಹೋಮ್",
     contact: "ಸಂಪರ್ಕಿಸಿ",
     support: "ಬೆಂಬಲ",
@@ -89,7 +88,7 @@ const HeaderTranslations = {
     logout: "ಲಾಗ್ ಔಟ್",
   },
   ml: {
-    title: "DevoteeEase : വാഹന പാർക്കിംഗ് സേവനം",
+    title: "SpareSync : വ്യവസായ സ്പെയർ പാർട്‌സ് & ഇൻവെന്ററി സേവനം",
     home: "ഹോം",
     contact: "ബന്ധപ്പെടുക",
     support: "സഹായം",
