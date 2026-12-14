@@ -53,6 +53,15 @@ export default function SlotList({ slots, onSelect }) {
                       }}
                     />
                   ))
+                ) : slot.image_url ? (
+                  <img
+                    src={slot.image_url}
+                    alt={partTitle || "Spare Part"}
+                    className="slot-image"
+                    onError={(e) => {
+                      e.target.style.display = "none";
+                    }}
+                  />
                 ) : (
                   <span className="slot-placeholder">
                     {category || "Spare Part"}

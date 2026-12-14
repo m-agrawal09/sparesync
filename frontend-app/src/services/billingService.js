@@ -312,6 +312,7 @@ export async function listBillsForOrg(orgId, userId = null) {
   if (!orgId && !userId) return [];
 
   if (isSupabaseConfigured) {
+    if (!orgId) return [];
     const { data, error } = await supabase
       .from('bills')
       .select(

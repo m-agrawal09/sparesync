@@ -11,21 +11,53 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 if (!GEMINI_API_KEY) {
   console.error('GEMINI_API_KEY is missing in environment variables.');
 }
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
+
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vsumlsdanklsnmwmdiek.supabase.co';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_GqsiZ5wNpXlGCKmcyHvTKg_zTiB5jzy';
+
+async function fetchLiveInventoryContext() {
+    try {
+        const res = await axios.get(
+            `${SUPABASE_URL}/rest/v1/public_available_parts?select=*`,
+            {
+                headers: {
+                    apikey: SUPABASE_ANON_KEY,
+                    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+                },
+                timeout: 4000,
+            }
+        );
+        if (Array.isArray(res.data) && res.data.length > 0) {
+            return res.data
+                .map(
+                    (p) =>
+                        `- ${p.part_name} (Part #: ${p.part_number}, Category: ${p.category}, Price: ₹${p.unit_price}, In Stock: ${(p.is_available ?? p.in_stock ?? p.is_in_stock) ? 'Yes' : 'No'}, Seller: ${p.org_name}, Zone: ${p.industrial_zone}, Phone: ${p.phone || p.org_phone || 'N/A'})`
+                )
+                .join('\n');
+        }
+    } catch (err) {
+        console.warn('Could not fetch live inventory for chatbot:', err.message);
+    }
+    return 'Inventory data currently unavailable.';
+}
 
 // POST endpoint for chatbot conversation
 router.post('/', async (req, res) => {
     const { message } = req.body;
     if (!message) return res.status(400).json({ error: 'Message is required.' });
-    
-    // Custom prompt for our parking service chatbot
-    const prompt = `You are a helpful client support chatbot for our parking slot booking application.
-Given the following customer's message, provide a concise reply that:
-    -> Recognizes and addresses any parking-related queries.
-    -> Offers clear steps for booking or further assistance.
-    -> Uses a warm and professional tone.
-    -> Suggests helpful additional options if available.
-    
+
+    const inventoryContext = await fetchLiveInventoryContext();
+
+    const prompt = `You are the helpful support & parts discovery assistant for SpareSync, an industrial spare parts discovery and inventory platform.
+Use ONLY the live platform inventory below to answer questions about part availability, part numbers, prices, and sellers.
+If a part is in stock, mention the exact part name, part number, price (₹), seller name, industrial zone, and phone number.
+If a part is not found or out of stock, let the user know and suggest posting an Urgent Request on SpareSync.
+Keep replies concise, accurate, and helpful.
+
+Live SpareSync Inventory:
+${inventoryContext}
+
 Customer message:
 ${message}`;
 
