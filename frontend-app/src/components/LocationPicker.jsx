@@ -4,7 +4,7 @@ import "../styles/LocationPicker.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/LocationPicker";
 
-const DEFAULT_POSITION = [26.4499, 80.3319];
+const DEFAULT_POSITION = [21.1458, 79.0882];
 
 function LocationMarker({ onLocationChange }) {
   const [position, setPosition] = React.useState(DEFAULT_POSITION);

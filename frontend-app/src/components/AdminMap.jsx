@@ -75,7 +75,7 @@ const AdminMap = ({ slots, token }) => {
 
       <div className="map-container">
         <MapContainer
-          center={[21.7679, 78.8718]} // India
+          center={[21.1458, 79.0882]} // Nagpur / Vidarbha region
           zoom={5}
           style={{ height: '70vh', width: '100%' }}
           className="admin-map"
