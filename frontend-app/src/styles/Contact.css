@@ -1,4 +1,5 @@
 .contact-container {
+  width: 100%;
   padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2.5rem);
   min-height: 100dvh;
   background:
@@ -30,7 +31,7 @@
   color: var(--text-dark);
   margin-bottom: 1.1rem;
   font-weight: 600;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .contact-link {
@@ -38,6 +39,7 @@
   text-decoration: none;
   font-weight: bold;
   transition: color 0.3s ease;
+  overflow-wrap: anywhere;
 }
 
 .contact-link:hover {

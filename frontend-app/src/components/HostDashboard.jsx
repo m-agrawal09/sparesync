@@ -1,79 +1,139 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import LocationPicker from "./LocationPicker";
 import "../styles/HostDashboard.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/HostDashboard";
 import ChatWidget from "./ChatWidget";
+import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import {
+  getActiveDemoOrganization,
+  getOrganizationByOwner,
+  listOrganizations,
+  setActiveDemoOrganization,
+} from "../services/orgService";
+import {
+  addSparePart,
+  adjustPartStock,
+  bulkImportCsv,
+  deleteSparePart,
+  listOrgInventory,
+  updateSparePart,
+} from "../services/partsService";
+
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
-const backendURL = `${API_BASE_URL}/api/slots`;
 const uploadURL = `${API_BASE_URL}/api/upload`;
 
+const PART_CATEGORIES = [
+  "Bearings",
+  "Proximity Sensors",
+  "V-Belts",
+  "Solenoid Valves",
+  "PLC Modules",
+  "Motors & Drives",
+  "Hydraulics & Seals",
+  "Fasteners & Other",
+];
+
+const INITIAL_PART_FORM = {
+  part_name: "",
+  part_number: "",
+  category: "Bearings",
+  aliases: "",
+  quantity: "",
+  unit_price: "",
+  images: [],
+  qrCode: "",
+};
 
 export default function HostDashboard({ userName }) {
   const { language } = useLanguage();
+  const t = texts[language] || texts.en;
+  const csvInputRef = useRef(null);
 
-
-  const t = texts[language];
-
-  const [slots, setSlots] = useState([]);
-  const [formData, setFormData] = useState({
-    address: "",
-    totalSlots: "",
-    price: "",
-    images: [],   
-    qrCode: "",   
-  });
+  const [activeOrg, setActiveOrg] = useState(null);
+  const [parts, setParts] = useState([]);
+  const [formData, setFormData] = useState(INITIAL_PART_FORM);
   const [location, setLocation] = useState(null);
   const [message, setMessage] = useState("");
+  const [isErrorMessage, setIsErrorMessage] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [importingCsv, setImportingCsv] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
-  const [editingSlotId, setEditingSlotId] = useState(null);
+  const [editingPartId, setEditingPartId] = useState(null);
   const [editForm, setEditForm] = useState({
-    address: "",
-    totalSlots: "",
-    availableSlots: "",
-    price: "",
-    images: [],
+    part_name: "",
+    part_number: "",
+    category: "Bearings",
+    aliases: "",
+    quantity: "",
+    unit_price: "",
     qrCode: "",
-    active: true,
   });
 
+  const [stockModalPart, setStockModalPart] = useState(null);
+  const [stockDelta, setStockDelta] = useState("1");
+
   const token = localStorage.getItem("token");
-  // Assume the userId is stored in localStorage on login or extracted from token
-  const hostId = localStorage.getItem("userId"); // or get from context/state
-  // Fetch host's slots on component mount and when token or hostId changes
+
+  const showStatus = (text, isError = false) => {
+    setMessage(text);
+    setIsErrorMessage(isError);
+  };
+
   useEffect(() => {
-    async function fetchSlots() {
+    let active = true;
+
+    async function loadOrganizationAndInventory() {
       try {
-        const res = await axios.get(backendURL, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        // Filter slots belonging to current host by comparing hostId
-        
-        const mySlots = res.data.filter(
-          (slot) => slot.host && (
-            slot.host.toString() === hostId ||
-            (slot.host._id && slot.host._id.toString() === hostId)
-          )
-        );
-        setSlots(mySlots);
-        
+        let org = null;
+        if (isSupabaseConfigured && supabase) {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user?.id) {
+            org = await getOrganizationByOwner(user.id);
+          }
+          if (!org) {
+            const orgs = await listOrganizations();
+            org = orgs[0] || null;
+          }
+        } else {
+          org = getActiveDemoOrganization();
+          if (org?.id) {
+            setActiveDemoOrganization(org.id);
+          }
+        }
+
+        if (!active) return;
+        setActiveOrg(org);
+
+        if (org?.id) {
+          const inventory = await listOrgInventory(org.id);
+          if (active) setParts(inventory);
+        }
       } catch (err) {
-        console.error("Fetch slots error:", err.response || err);
+        console.error("Failed to load inventory:", err);
+        if (active) {
+          showStatus(
+            err.message || "Failed to load spare parts inventory.",
+            true
+          );
+        }
       }
     }
 
-    if (hostId) fetchSlots();
-  }, [token, hostId]);
- 
+    loadOrganizationAndInventory();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  // Upload image to backend, get back fileId, push into images array
-  // Upload image to backend, get back fileId, push into images array
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -89,8 +149,6 @@ export default function HostDashboard({ userName }) {
           Authorization: `Bearer ${token}`,
         },
       });
-      // res.data.fileId is expected
-      // res.data.fileId is expected
       setFormData((prev) => ({
         ...prev,
         images: [...prev.images, res.data.fileId],
@@ -113,14 +171,11 @@ export default function HostDashboard({ userName }) {
         images: prev.images.filter((id) => id !== fileId),
       }));
     } catch (err) {
-      console.error('Failed to delete image', err.response || err);
-      setMessage(t.imageDeleteFailed || 'Failed to delete image.');
+      console.error("Failed to delete image", err.response || err);
+      showStatus(t.imageDeleteFailed || "Failed to delete image.", true);
     }
   };
-  
-  
 
-  // Upload QR code image, set single fileId string
   const handleQRCodeUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -136,10 +191,11 @@ export default function HostDashboard({ userName }) {
           Authorization: `Bearer ${token}`,
         },
       });
-      setFormData((prev) => ({
-        ...prev,
-        qrCode: res.data.fileId,
-      }));
+      if (editingPartId) {
+        setEditForm((prev) => ({ ...prev, qrCode: res.data.fileId }));
+      } else {
+        setFormData((prev) => ({ ...prev, qrCode: res.data.fileId }));
+      }
     } catch (err) {
       console.error("QR upload failed", err.response || err);
       setUploadError(t.qrUploadFailed);
@@ -148,136 +204,175 @@ export default function HostDashboard({ userName }) {
     }
   };
 
-  const handleAddSlot = async (e) => {
+  const handleAddPart = async (e) => {
     e.preventDefault();
-    setMessage("");
-    
-    if (
-      !location ||
-      !location.coordinates ||
-      !Array.isArray(location.coordinates) ||
-      location.coordinates.length !== 2 ||
-      location.coordinates.some((coord) => typeof coord !== "number" || isNaN(coord))
-    ) {
-      setMessage(t.invalidLocation);
+    showStatus("");
+
+    if (!activeOrg?.id) {
+      showStatus("Organization profile missing. Please re-login.", true);
       return;
     }
 
-    const totalSlotsNum = Number(formData.totalSlots);
-    if (!totalSlotsNum || totalSlotsNum <= 0) {
-      setMessage(t.invalidTotalSlots);
+    if (!formData.part_name.trim() || !formData.part_number.trim()) {
+      showStatus("Part name and part number are required.", true);
       return;
     }
 
-    const priceNum = Number(formData.price);
-    if (!priceNum || priceNum <= 0) {
-      setMessage(t.invalidPrice);
+    const quantityNum = Number.parseInt(formData.quantity, 10);
+    if (Number.isNaN(quantityNum) || quantityNum < 0) {
+      showStatus(t.invalidTotalSlots, true);
       return;
     }
 
-    if (!formData.address.trim()) {
-      setMessage(t.addressEmpty);
-      return;
-    }
-
-    const slotData = {
-      address: formData.address.trim(),
-      totalSlots: totalSlotsNum,
-      price: priceNum,
-      images: formData.images,  // array of fileIds
-      qrCode: formData.qrCode,  // single fileId
-      location: {
-        type: "Point",
-        coordinates: [location.coordinates[0], location.coordinates[1]], // [lng, lat]
-      },
-      host: hostId,
-    };
-
-    console.log("Posting slotData:", slotData);
-    console.log(hostId);
-    if (!hostId) {
-      console.error("Host ID is missing or invalid.");
-      setMessage("Supplier / Factory Store ID missing, please login again.");
+    const priceNum = Number(formData.unit_price);
+    if (Number.isNaN(priceNum) || priceNum < 0) {
+      showStatus(t.invalidPrice, true);
       return;
     }
 
     try {
-      const res = await axios.post(backendURL, slotData, {
-        headers: { Authorization: `Bearer ${token}` },
+      const created = await addSparePart(activeOrg.id, {
+        part_name: formData.part_name,
+        part_number: formData.part_number,
+        category: formData.category,
+        aliases: formData.aliases,
+        quantity: quantityNum,
+        unit_price: priceNum,
       });
-      setSlots((prev) => [...prev, res.data.slot]);
-      setFormData({
-        address: "",
-        totalSlots: "",
-        price: "",
-        images: [],
-        qrCode: "",
-      });
+
+      setParts((prev) => [created, ...prev]);
+      setFormData(INITIAL_PART_FORM);
       setLocation(null);
-      setMessage(t.slotAdded);
+      showStatus(t.slotAdded, false);
     } catch (err) {
-      console.error("Slot creation error:", err.response || err);
-      setMessage(err.response?.data?.error || t.failedAddSlot);
+      console.error("Add spare part error:", err);
+      showStatus(err.message || t.failedAddSlot, true);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm(t.slotDeleteConfirm)) return;
+  const handleCsvImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+
+    if (!activeOrg?.id) {
+      showStatus("Organization profile missing. Please re-login.", true);
+      return;
+    }
+
     try {
-      await axios.delete(`${backendURL}/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setSlots((prev) => prev.filter((slot) => slot._id !== id));
-      setMessage(t.slotDeleted);
+      setImportingCsv(true);
+      showStatus("");
+      const inserted = await bulkImportCsv(activeOrg.id, file);
+      setParts((prev) => [...inserted, ...prev]);
+      showStatus(
+        `Imported ${inserted.length} spare part${inserted.length === 1 ? "" : "s"} from CSV.`,
+        false
+      );
     } catch (err) {
-      console.error(err.response || err);
-      setMessage(err.response?.data.error || t.slotDeleteFailed);
+      console.error("CSV import error:", err);
+      showStatus(err.message || "Failed to import CSV rows.", true);
+    } finally {
+      setImportingCsv(false);
     }
   };
-  
 
-  const handleEditClick = (slot) => {
-    setEditingSlotId(slot._id);
+  const handleDelete = async (partId) => {
+    if (!window.confirm(t.slotDeleteConfirm)) return;
+    if (!activeOrg?.id) return;
+
+    try {
+      await deleteSparePart(activeOrg.id, partId);
+      setParts((prev) => prev.filter((p) => p.id !== partId));
+      showStatus(t.slotDeleted, false);
+    } catch (err) {
+      console.error("Delete spare part error:", err);
+      showStatus(err.message || t.slotDeleteFailed, true);
+    }
+  };
+
+  const handleEditClick = (part) => {
+    setEditingPartId(part.id);
     setEditForm({
-      address: slot.address,
-      totalSlots: slot.totalSlots,
-      availableSlots: slot.availableSlots,
-      price: slot.price,
-      images: slot.images || [],
-      qrCode: slot.qrCode || "",
-      active: slot.active,
+      part_name: part.part_name || "",
+      part_number: part.part_number || "",
+      category: part.category || "Bearings",
+      aliases: Array.isArray(part.aliases)
+        ? part.aliases.join(", ")
+        : part.aliases || "",
+      quantity: part.quantity ?? 0,
+      unit_price: part.unit_price ?? 0,
+      qrCode: "",
     });
   };
 
   const handleEditChange = (e) => {
-    const { name, value, type, checked } = e.target;
+    const { name, value } = e.target;
     setEditForm((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: value,
     }));
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
-    setMessage("");
+    showStatus("");
+    if (!activeOrg?.id || !editingPartId) return;
+
     try {
-      const payload = {
-        ...editForm,
-        totalSlots: Number(editForm.totalSlots),
-        availableSlots: Number(editForm.availableSlots),
-        price: Number(editForm.price),
-      };
-      const res = await axios.put(`${backendURL}/${editingSlotId}`, payload, {
-        headers: { Authorization: `Bearer ${token}` },
+      const updated = await updateSparePart(activeOrg.id, editingPartId, {
+        part_name: String(editForm.part_name || "").trim(),
+        part_number: String(editForm.part_number || "").trim(),
+        category: String(editForm.category || "Bearings").trim(),
+        aliases: editForm.aliases,
+        quantity: Number.parseInt(editForm.quantity, 10) || 0,
+        unit_price: Number(editForm.unit_price) || 0,
       });
-      setSlots((prev) =>
-        prev.map((s) => (s._id === res.data.slot._id ? res.data.slot : s))
+
+      setParts((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p))
       );
-      setMessage(t.slotUpdateSuccess);
-      setEditingSlotId(null);
+      showStatus(t.slotUpdateSuccess, false);
+      setEditingPartId(null);
     } catch (err) {
-      console.error(err.response || err);
-      setMessage(err.response?.data.error || t.slotUpdateFailed);
+      console.error("Edit spare part error:", err);
+      showStatus(err.message || t.slotUpdateFailed, true);
+    }
+  };
+
+  const openStockModal = (part) => {
+    setStockModalPart(part);
+    setStockDelta("1");
+  };
+
+  const handleQuickAddStock = async (e) => {
+    e.preventDefault();
+    if (!activeOrg?.id || !stockModalPart) return;
+
+    const delta = Number.parseInt(stockDelta, 10);
+    if (!delta || delta <= 0) {
+      showStatus("Please enter a positive stock quantity to add.", true);
+      return;
+    }
+
+    try {
+      const updated = await adjustPartStock(
+        activeOrg.id,
+        stockModalPart.id,
+        delta
+      );
+      setParts((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p))
+      );
+      showStatus(
+        `Added +${delta} units to ${updated.part_name} (New internal stock: ${updated.quantity}).`,
+        false
+      );
+      setStockModalPart(null);
+      setStockDelta("1");
+    } catch (err) {
+      console.error("Quick stock adjustment error:", err);
+      showStatus(err.message || "Failed to log incoming stock.", true);
     }
   };
 
@@ -286,48 +381,88 @@ export default function HostDashboard({ userName }) {
       <h2>{t.hostDashboard}</h2>
       <p>
         {t.welcome}, {userName}
+        {activeOrg?.name ? ` (${activeOrg.name} — ${activeOrg.industrial_zone})` : ""}
       </p>
 
-      {/* Add Slot Form */}
+      {/* Add Spare Part Form */}
       <h3 className="section-title">{t.addSlot}</h3>
-      <form onSubmit={handleAddSlot} className="slot-form">
+      <form onSubmit={handleAddPart} className="slot-form">
         <input
           type="text"
-          name="address"
-          value={formData.address}
+          name="part_name"
+          value={formData.part_name}
           onChange={handleChange}
-          placeholder={t.addressPlaceholder}
+          placeholder="Part Name (e.g., SKF Deep Groove Ball Bearing 6205-2RS)"
+          required
+          className="form-input"
+        />
+        <input
+          type="text"
+          name="part_number"
+          value={formData.part_number}
+          onChange={handleChange}
+          placeholder="Part / Model Number (e.g., SKF-6205-2RS1)"
+          required
+          className="form-input"
+        />
+        <select
+          name="category"
+          value={formData.category}
+          onChange={handleChange}
+          aria-label="Part Category"
+          className="form-input"
+        >
+          {PART_CATEGORIES.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          name="aliases"
+          value={formData.aliases}
+          onChange={handleChange}
+          placeholder="Aliases (comma-separated, e.g., 6205 bearing, sealed bearing)"
+          className="form-input"
+        />
+        <input
+          type="number"
+          name="quantity"
+          min="0"
+          value={formData.quantity}
+          onChange={handleChange}
+          placeholder="Internal Stock Quantity (Private)"
           required
           className="form-input"
         />
         <input
           type="number"
-          name="totalSlots"
-          value={formData.totalSlots}
+          name="unit_price"
+          min="0"
+          step="0.01"
+          value={formData.unit_price}
           onChange={handleChange}
-          placeholder={t.totalSlotsPlaceholder}
-          required
-          className="form-input"
-        />
-        <input
-          type="number"
-          name="price"
-          value={formData.price}
-          onChange={handleChange}
-          placeholder={t.pricePlaceholder}
+          placeholder="Unit Price (₹)"
           required
           className="form-input"
         />
 
         <label>{t.selectLocation}</label>
         <LocationPicker onLocationChange={setLocation} />
+        {location?.coordinates && (
+          <p>
+            Store Coordinates: {location.coordinates[1].toFixed(4)},{" "}
+            {location.coordinates[0].toFixed(4)}
+          </p>
+        )}
 
         {/* Upload Section */}
         <div className="upload-section">
           <label className="form-label upload-label">{t.uploadImages}</label>
           <input type="file" accept="image/*" onChange={handleFileChange} />
           <div className="uploaded-images">
-              {(formData.images || []).map((fileId, idx) => (
+            {(formData.images || []).map((fileId, idx) => (
               <div key={idx} className="uploaded-image-container">
                 <img
                   src={`${API_BASE_URL}/api/upload/${fileId}`}
@@ -369,123 +504,208 @@ export default function HostDashboard({ userName }) {
         {uploading && <p>{t.uploadingFile}</p>}
         {uploadError && <p className={t.errorTextClass}>{uploadError}</p>}
 
-        <button type="submit" className="submit-btn">
-          {t.addSlotBtn}
-        </button>
+        <input
+          ref={csvInputRef}
+          type="file"
+          accept=".csv,text/csv"
+          onChange={handleCsvImport}
+          style={{ display: "none" }}
+          aria-label="Import Spare Parts CSV"
+        />
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
+          <button
+            type="submit"
+            className="submit-btn"
+            style={{ flex: "1 1 12rem" }}
+          >
+            {t.addSlotBtn}
+          </button>
+          <button
+            type="button"
+            className="submit-btn"
+            style={{ flex: "1 1 12rem" }}
+            disabled={importingCsv}
+            onClick={() => csvInputRef.current?.click()}
+          >
+            {importingCsv ? "Importing CSV..." : "Import CSV"}
+          </button>
+        </div>
       </form>
 
       {message && (
-        <p className={message.includes("Failed") ? t.errorTextClass : t.successTextClass}>
+        <p className={isErrorMessage ? t.errorTextClass : t.successTextClass}>
           {message}
         </p>
       )}
 
-      {/* Slot List */}
+      {/* Private Organization Inventory List (shows exact internal quantity ONLY to owning factory/dealer) */}
       <h3 className="section-title">{t.yourParkingSlots}</h3>
-      {slots.length === 0 ? (
+      {parts.length === 0 ? (
         <p>{t.noSlots}</p>
       ) : (
         <ul className="slot-list">
-          {slots.map((slot) => (
-            <li key={slot._id} className="slot-item">
-              <h4>{slot.address}</h4>
+          {parts.map((part) => (
+            <li key={part.id} className="slot-item">
+              <h4>{part.part_name}</h4>
               <p>
-                {t.totalSlotsLabel} {slot.totalSlots}
+                <strong>Part Number:</strong> {part.part_number}
               </p>
               <p>
-                {t.availableSlotsLabel} {slot.availableSlots}
+                <strong>Category:</strong> {part.category}
               </p>
-              <p>
-                {t.pricePerSlotLabel} ₹{slot.price}
-              </p>
-
-              {slot.images?.length > 0 && (
-                <div className="slot-images">
-                  {slot.images.map((fileId, i) => (
-                    <img
-                      key={i}
-                      src={`${API_BASE_URL}/api/upload/${fileId}`}
-                      alt={`Part ${i}`}
-                      className="slot-preview"
-                    />
-                  ))}
-                </div>
+              {Array.isArray(part.aliases) && part.aliases.length > 0 && (
+                <p>
+                  <strong>Aliases:</strong> {part.aliases.join(", ")}
+                </p>
               )}
+              <p>
+                <strong>Internal Stock Quantity:</strong> {part.quantity}
+              </p>
+              <p>
+                <strong>{t.pricePerSlotLabel}</strong> ₹{part.unit_price}
+              </p>
 
-              <button onClick={() => handleEditClick(slot)} className="edit-btn">
-                {t.editBtn}
-              </button>
-              <button onClick={() => handleDelete(slot._id)} className="delete-btn">
-                {t.deleteBtn}
-              </button>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                <button
+                  type="button"
+                  onClick={() => openStockModal(part)}
+                  className="edit-btn"
+                >
+                  + Add Stock
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEditClick(part)}
+                  className="edit-btn"
+                >
+                  {t.editBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(part.id)}
+                  className="delete-btn"
+                >
+                  {t.deleteBtn}
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       )}
 
-      {/* Edit Modal */}
-      {editingSlotId && (
+      {/* Incoming Stock Quick-Log Modal */}
+      {stockModalPart && (
+        <div className="modal">
+          <form onSubmit={handleQuickAddStock} className="edit-form">
+            <h4>Quick-Log Incoming Stock</h4>
+            <p>
+              <strong>{stockModalPart.part_name}</strong> ({stockModalPart.part_number})
+            </p>
+            <p>Current Internal Stock: {stockModalPart.quantity}</p>
+            <input
+              type="number"
+              min="1"
+              value={stockDelta}
+              onChange={(e) => setStockDelta(e.target.value)}
+              placeholder="Quantity Received"
+              required
+              autoFocus
+              className="form-input"
+            />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+              <button type="submit" className="submit-btn">
+                + Add Stock
+              </button>
+              <button
+                type="button"
+                className="delete-btn"
+                style={{ width: "100%" }}
+                onClick={() => setStockModalPart(null)}
+              >
+                {t.cancelBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Spare Part Modal */}
+      {editingPartId && (
         <div className="modal">
           <form onSubmit={handleEditSubmit} className="edit-form">
+            <h4>{t.editSlotTitle}</h4>
             <input
-              name="address"
-              value={editForm.address}
+              name="part_name"
+              value={editForm.part_name}
               onChange={handleEditChange}
-              placeholder={t.addressPlaceholder}
+              placeholder="Part Name"
+              required
+              className="form-input"
             />
             <input
-              name="totalSlots"
+              name="part_number"
+              value={editForm.part_number}
+              onChange={handleEditChange}
+              placeholder="Part Number"
+              required
+              className="form-input"
+            />
+            <select
+              name="category"
+              value={editForm.category}
+              onChange={handleEditChange}
+              aria-label="Edit Part Category"
+              className="form-input"
+            >
+              {PART_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <input
+              name="aliases"
+              value={editForm.aliases}
+              onChange={handleEditChange}
+              placeholder="Aliases (comma-separated)"
+              className="form-input"
+            />
+            <input
+              name="quantity"
               type="number"
-              value={editForm.totalSlots}
+              min="0"
+              value={editForm.quantity}
               onChange={handleEditChange}
-              placeholder={t.totalSlotsPlaceholder}
+              placeholder="Internal Stock Quantity"
+              required
+              className="form-input"
             />
             <input
-              name="availableSlots"
+              name="unit_price"
               type="number"
-              value={editForm.availableSlots}
+              min="0"
+              step="0.01"
+              value={editForm.unit_price}
               onChange={handleEditChange}
-              placeholder={t.availableSlotsLabel}
+              placeholder="Unit Price (₹)"
+              required
+              className="form-input"
             />
-            <input
-              name="price"
-              type="number"
-              value={editForm.price}
-              onChange={handleEditChange}
-              placeholder={t.pricePlaceholder}
-            />
-            <label>
-              {t.activeLabel}
-              <input
-                name="active"
-                type="checkbox"
-                checked={editForm.active}
-                onChange={handleEditChange}
-              />
-            </label>
 
-            <label>{t.qrCodeOptional}</label>
-            {editForm.qrCode && (
-              <div className="uploaded-qrcode">
-                <img
-                  src={`${API_BASE_URL}/api/upload/${editForm.qrCode}`}
-                  alt="QR Code"
-                  className="qr-preview"
-                />
-                <button
-                  type="button"
-                  onClick={() => setEditForm({ ...editForm, qrCode: "" })}
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-            <input type="file" accept="image/*" onChange={handleQRCodeUpload} />
-
-            <button type="submit">{t.saveBtn}</button>
-            <button type="button" onClick={() => setEditingSlotId(null)}>
-              {t.cancelBtn}
-            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+              <button type="submit" className="submit-btn">
+                {t.saveBtn}
+              </button>
+              <button
+                type="button"
+                className="delete-btn"
+                style={{ width: "100%" }}
+                onClick={() => setEditingPartId(null)}
+              >
+                {t.cancelBtn}
+              </button>
+            </div>
           </form>
         </div>
       )}

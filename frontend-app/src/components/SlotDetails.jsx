@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import BookingForm from "./BookingForm";
 import BookingInvoice from "./BookingInvoice";
-import axios from "axios";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "../styles/SlotDetails.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/SlotDetails";
+import { generateBillAndDeductStock } from "../services/billingService";
+import { listOrganizations } from "../services/orgService";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
+
 // Custom maroon marker
 const customMarker = new L.Icon({
   iconUrl:
@@ -23,17 +25,36 @@ const customMarker = new L.Icon({
 
 export default function SlotDetails({
   slot,
+  buyerOrg,
   onBack,
   bookingDetails,
   setBookingDetails,
   bookingMessage,
 }) {
   const { language } = useLanguage();
+  const t = texts[language] || texts.en;
 
-
-  const t = texts[language];
   const [step, setStep] = useState(1);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [bookingId, setBookingId] = useState(null);
+
+  const partTitle = slot.part_name || slot.address;
+  const unitPrice = Number(slot.unit_price ?? slot.price ?? 0);
+  const isAvailable =
+    typeof slot.is_available === "boolean"
+      ? slot.is_available
+      : Boolean(slot.active ?? true);
+  const supplierName = slot.org_name || slot.host?.name || "Verified Supplier";
+  const supplierPhone = slot.org_phone || slot.host?.phone || "—";
+
+  const lat =
+    slot.lat !== undefined && slot.lat !== null
+      ? Number(slot.lat)
+      : slot.location?.coordinates?.[1];
+  const lng =
+    slot.lng !== undefined && slot.lng !== null
+      ? Number(slot.lng)
+      : slot.location?.coordinates?.[0];
 
   const handlePaymentSubmit = async () => {
     if (!bookingDetails.paymentRFID) {
@@ -44,21 +65,7 @@ export default function SlotDetails({
       alert("Request ID missing. Please complete part request first.");
       return;
     }
-    try {
-      const token = localStorage.getItem("token");
-      
-      await axios.post(
-        `${API_BASE_URL}/api/payment/verify`,
-        {
-          bookingId,
-          paymentRFID: bookingDetails.paymentRFID,
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      setShowSuccessModal(true);
-    } catch (err) {
-      alert(err.response?.data.error || `${t.paymentBtn} ${t.paymentBtn} असफल रहा।`);
-    }
+    setShowSuccessModal(true);
   };
 
   const resetBooking = () => {
@@ -73,10 +80,48 @@ export default function SlotDetails({
     });
     onBack();
   };
-  const [bookingId, setBookingId] = useState(null);
 
+  const handleRequestSubmit = async (e) => {
+    e.preventDefault();
+    if (
+      !isAvailable ||
+      bookingDetails.noOfSlots < 1 ||
+      !bookingDetails.fromTime ||
+      !bookingDetails.toTime
+    ) {
+      alert(t.invalidBookingDetails);
+      return;
+    }
 
-  const [lng, lat] = slot.location?.coordinates || [null, null];
+    try {
+      let resolvedBuyerOrgId = buyerOrg?.id;
+      if (!resolvedBuyerOrgId || resolvedBuyerOrgId === slot.org_id) {
+        const orgs = await listOrganizations();
+        const altBuyer = orgs.find((o) => o.id !== slot.org_id);
+        resolvedBuyerOrgId = altBuyer?.id;
+      }
+
+      if (!resolvedBuyerOrgId) {
+        alert("No distinct buyer organization available to complete request.");
+        return;
+      }
+
+      const qty = Number.parseInt(bookingDetails.noOfSlots, 10) || 1;
+      const bill = await generateBillAndDeductStock({
+        sellerOrgId: slot.org_id,
+        buyerOrgId: resolvedBuyerOrgId,
+        partId: slot.id,
+        qtyBilled: qty,
+        totalAmount: unitPrice * qty,
+        paymentMode: "challan",
+      });
+
+      setBookingId(bill.id);
+      setStep(2);
+    } catch (error) {
+      alert(error.message || "Part request failed");
+    }
+  };
 
   return (
     <div className="slotdetails-wrapper">
@@ -91,29 +136,53 @@ export default function SlotDetails({
             <tbody>
               <tr>
                 <td>{t.address}</td>
-                <td>{slot.address}</td>
+                <td>{partTitle}</td>
               </tr>
+              {slot.part_number && (
+                <tr>
+                  <td>Part Number</td>
+                  <td>{slot.part_number}</td>
+                </tr>
+              )}
+              {slot.category && (
+                <tr>
+                  <td>Category</td>
+                  <td>{slot.category}</td>
+                </tr>
+              )}
               <tr>
-                <td>{t.totalSlots}</td>
-                <td>{slot.totalSlots}</td>
-              </tr>
-              <tr>
-                <td>{t.availableSlots}</td>
-                <td>{slot.availableSlots}</td>
+                <td>Availability</td>
+                <td>
+                  <span
+                    style={{
+                      display: "inline-block",
+                      padding: "0.15rem 0.55rem",
+                      borderRadius: "999rem",
+                      fontSize: "0.8rem",
+                      fontWeight: 600,
+                      backgroundColor: isAvailable ? "#d4edda" : "#f8d7da",
+                      color: isAvailable ? "#155724" : "#721c24",
+                    }}
+                  >
+                    {isAvailable ? "In Stock / Available" : "Out of Stock"}
+                  </span>
+                </td>
               </tr>
               <tr>
                 <td>{t.pricePerSlot}</td>
-                <td>₹{slot.price}</td>
+                <td>₹{unitPrice}</td>
               </tr>
               <tr>
                 <td>{t.host}</td>
                 <td>
-                  {slot.host?.name} ({slot.host?.email})
+                  {supplierName}
+                  {slot.industrial_zone ? ` (${slot.industrial_zone})` : ""}
+                  {slot.is_verified ? " ✓ Verified" : ""}
                 </td>
               </tr>
               <tr>
                 <td>{t.phone}</td>
-                <td>{slot.host?.phone}</td>
+                <td>{supplierPhone}</td>
               </tr>
             </tbody>
           </table>
@@ -129,7 +198,6 @@ export default function SlotDetails({
               ))}
             </div>
           )}
-
         </div>
 
         <div className="slot-map">
@@ -140,7 +208,9 @@ export default function SlotDetails({
                 attribution="© OpenStreetMap contributors"
               />
               <Marker position={[lat, lng]} icon={customMarker}>
-                <Popup>{slot.address}</Popup>
+                <Popup>
+                  {partTitle} — {supplierName}
+                </Popup>
               </Marker>
             </MapContainer>
           ) : (
@@ -155,48 +225,9 @@ export default function SlotDetails({
           <BookingForm
             bookingDetails={bookingDetails}
             setBookingDetails={setBookingDetails}
-
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (
-                bookingDetails.noOfSlots < 1 ||
-                bookingDetails.noOfSlots > slot.availableSlots ||
-                !bookingDetails.fromTime ||
-                !bookingDetails.toTime
-              ) {
-                alert(t.invalidBookingDetails);
-                return;
-              }
-              try {
-                const token = localStorage.getItem("token");
-                const totalAmount =
-                  slot.price *
-                  bookingDetails.noOfSlots *
-                  Math.ceil(
-                    (new Date(bookingDetails.toTime) - new Date(bookingDetails.fromTime)) /
-                      (24 * 60 * 60 * 1000)
-                  );
-
-                const res = await axios.post(
-                  `${API_BASE_URL}/api/booking`,
-                  {
-                    parkingSlotId: slot._id,
-                    fromTime: bookingDetails.fromTime,
-                    toTime: bookingDetails.toTime,
-                    noOfSlots: bookingDetails.noOfSlots,
-                    totalAmount,
-                  },
-                  { headers: { Authorization: `Bearer ${token}` } }
-                );
-                setBookingId(res.data.booking._id);  // Store booking id here
-                setStep(2);
-              } catch (error) {
-                alert(error.response?.data.error || "Part request failed");
-              }
-            }}
-            
+            onSubmit={handleRequestSubmit}
             bookingMessage={bookingMessage}
-            maxSlots={slot.availableSlots}
+            maxSlots={isAvailable ? undefined : 0}
           />
         )}
 
@@ -204,7 +235,7 @@ export default function SlotDetails({
           <BookingInvoice
             bookingDetails={bookingDetails}
             setBookingDetails={setBookingDetails}
-            slotPrice={slot.price}
+            slotPrice={unitPrice}
             onConfirm={() => {
               if (bookingDetails.acceptedTerms) {
                 setStep(3);
@@ -255,9 +286,9 @@ export default function SlotDetails({
       {showSuccessModal && (
         <div className="modal-overlay">
           <div className="modal-content">
-            <h2>{t.bookingSuccessTitle}</h2>
+            <h3>{t.bookingSuccessTitle}</h3>
             <p>{t.bookingSuccessMessage}</p>
-            <button className="success-btn" onClick={resetBooking}>
+            <button onClick={resetBooking} className="success-btn">
               {t.bookingSuccessBtn}
             </button>
           </div>

@@ -279,6 +279,7 @@ export async function bulkImportCsv(orgId, csvInput) {
     Papa.parse(csvInput, {
       header: true,
       skipEmptyLines: true,
+      transformHeader: (header) => String(header || '').replace(/^\uFEFF/, '').trim(),
       complete: (results) => {
         if (results.errors?.length) {
           reject(new Error(results.errors[0].message));

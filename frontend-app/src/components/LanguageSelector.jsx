@@ -22,6 +22,9 @@ export default function LanguageSelector() {
 
   return (
     <select
+      id="language-selector"
+      name="language"
+      aria-label="Select Language"
       className="lang-switcher"
       value={language}
       onChange={(e) => setLanguage(e.target.value)}
