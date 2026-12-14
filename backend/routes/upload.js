@@ -9,14 +9,6 @@ const { ObjectId } = require('mongodb');
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-// Dynamically build MongoDB URI from env vars with encoding
-const dbUser = encodeURIComponent(process.env.DB_USER);
-const dbPass = encodeURIComponent(process.env.DB_PASS);
-const dbName = process.env.DB_NAME;
-const clusterUrl = process.env.CLUSTER_URL;
-
-const mongoUri = `mongodb+srv://${dbUser}:${dbPass}@${clusterUrl}/${dbName}?retryWrites=true&w=majority`;
-
 let bucket;
 
 router.post('/', upload.single('image'), async (req, res) => {

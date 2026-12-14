@@ -31,13 +31,9 @@ app.use(express.json());
 // Serve static files publicly, including manifest.json
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Build MongoDB URI from env separately for user, pass, db name
-const dbUser = encodeURIComponent(process.env.DB_USER);
-const dbPass = encodeURIComponent(process.env.DB_PASS);
-const dbName = process.env.DB_NAME;
-const clusterUrl = process.env.CLUSTER_URL || "parktechies.f09p14a.mongodb.net";
+const { getMongoUri } = require('./utils/mongo');
 
-const mongoUri = `mongodb+srv://${dbUser}:${dbPass}@${clusterUrl}/${dbName}?retryWrites=true&w=majority`;
+const mongoUri = getMongoUri();
 // MongoDB connection
 console.log("starting connection with mongodb...")
 mongoose.connect(mongoUri)
