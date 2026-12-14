@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import LocationPicker from "./LocationPicker";
+import UrgentRequestsFeed from "./search-requests/UrgentRequestsFeed";
+import BillingModal from "./billing/BillingModal";
+import BillsHistoryView from "./billing/BillsHistoryView";
 import "../styles/HostDashboard.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/HostDashboard";
@@ -20,6 +23,10 @@ import {
   listOrgInventory,
   updateSparePart,
 } from "../services/partsService";
+import {
+  listBillsForOrg,
+  listHoldOrdersForOrg,
+} from "../services/billingService";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 const uploadURL = `${API_BASE_URL}/api/upload`;
@@ -74,6 +81,9 @@ export default function HostDashboard({ userName }) {
 
   const [stockModalPart, setStockModalPart] = useState(null);
   const [stockDelta, setStockDelta] = useState("1");
+  const [holdOrders, setHoldOrders] = useState([]);
+  const [bills, setBills] = useState([]);
+  const [billingOrder, setBillingOrder] = useState(null);
 
   const token = localStorage.getItem("token");
 
@@ -110,8 +120,20 @@ export default function HostDashboard({ userName }) {
         setActiveOrg(org);
 
         if (org?.id) {
-          const inventory = await listOrgInventory(org.id);
-          if (active) setParts(inventory);
+          const [inventory, orders, orgBills] = await Promise.all([
+            listOrgInventory(org.id),
+            listHoldOrdersForOrg(org.id),
+            listBillsForOrg(org.id),
+          ]);
+          if (active) {
+            setParts(inventory);
+            setHoldOrders(
+              orders.filter(
+                (o) => o.seller_org_id === org.id && o.status === "pending"
+              )
+            );
+            setBills(orgBills.filter((b) => b.seller_org_id === org.id));
+          }
         }
       } catch (err) {
         console.error("Failed to load inventory:", err);
@@ -539,6 +561,42 @@ export default function HostDashboard({ userName }) {
         </p>
       )}
 
+      {/* Live Incoming Urgent / Line Down Requests in Same Industrial Zone */}
+      <UrgentRequestsFeed activeOrg={activeOrg} />
+
+      {/* Pending Part Hold Orders Awaiting Approval & Bill / Challan Generation */}
+      <h3 className="section-title">Pending Hold Orders (Bill & Challan)</h3>
+      {holdOrders.length === 0 ? (
+        <p>No pending hold orders awaiting approval.</p>
+      ) : (
+        <ul className="slot-list">
+          {holdOrders.map((order) => (
+            <li key={order.id} className="slot-item">
+              <h4>{order.part_name || order.part?.part_name}</h4>
+              <p>
+                <strong>Buyer:</strong>{" "}
+                {order.buyer?.name || order.buyer_org_id}
+              </p>
+              <p>
+                <strong>Qty Needed:</strong> {order.qty_needed} •{" "}
+                <strong>Urgency:</strong>{" "}
+                {order.urgency === "line_down" ? "Line Down" : "Standard"}
+              </p>
+              <p>
+                <strong>Preferred Payment:</strong> {order.payment_mode}
+              </p>
+              <button
+                type="button"
+                className="submit-btn"
+                onClick={() => setBillingOrder(order)}
+              >
+                Approve & Generate Bill / Challan
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* Private Organization Inventory List (shows exact internal quantity ONLY to owning factory/dealer) */}
       <h3 className="section-title">{t.yourParkingSlots}</h3>
       {parts.length === 0 ? (
@@ -708,6 +766,45 @@ export default function HostDashboard({ userName }) {
             </div>
           </form>
         </div>
+      )}
+      <BillsHistoryView bills={bills} />
+
+      {/* Approve & Generate Bill / Challan Modal */}
+      {billingOrder && (
+        <BillingModal
+          order={billingOrder}
+          sellerOrg={activeOrg}
+          availableQty={
+            parts.find((p) => p.id === billingOrder.part_id)?.quantity
+          }
+          onClose={() => setBillingOrder(null)}
+          onBillGenerated={async (bill, order) => {
+            if (activeOrg?.id) {
+              const [updatedInventory, updatedOrders, updatedBills] =
+                await Promise.all([
+                  listOrgInventory(activeOrg.id),
+                  listHoldOrdersForOrg(activeOrg.id),
+                  listBillsForOrg(activeOrg.id),
+                ]);
+              setParts(updatedInventory);
+              setHoldOrders(
+                updatedOrders.filter(
+                  (o) =>
+                    o.seller_org_id === activeOrg.id && o.status === "pending"
+                )
+              );
+              setBills(
+                updatedBills.filter((b) => b.seller_org_id === activeOrg.id)
+              );
+            }
+            showStatus(
+              `Generated ${bill.payment_mode.toUpperCase()} bill/challan for ${
+                order.part_name || order.part?.part_name
+              } (Qty billed: ${bill.qty_billed}). Stock updated!`,
+              false
+            );
+          }}
+        />
       )}
       <ChatWidget />
     </div>

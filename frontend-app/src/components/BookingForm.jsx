@@ -11,7 +11,7 @@ export default function BookingForm({
   maxSlots,
 }) {
   const { language } = useLanguage();
-  const t = texts[language];
+  const t = texts[language] || texts.en;
 
   const handleNoOfSlotsChange = (e) => {
     const newCount = Number(e.target.value);
@@ -48,7 +48,11 @@ export default function BookingForm({
   };
 
   if (maxSlots === 0) {
-    return <p className="no-slots-message">{t.noSlotsAvailable || "No spare parts available currently"}</p>;
+    return (
+      <p className="no-slots-message">
+        {t.noSlotsAvailable || "No spare parts available currently"}
+      </p>
+    );
   }
 
   return (
@@ -65,6 +69,19 @@ export default function BookingForm({
           required
           className="booking-input"
         />
+      </label>
+
+      <label className="booking-label">
+        Urgency Level:
+        <select
+          name="urgency"
+          value={bookingDetails.urgency || "standard"}
+          onChange={handleChange}
+          className="booking-input"
+        >
+          <option value="standard">Standard (Planned Maintenance)</option>
+          <option value="line_down">Line Down (Urgent Machine Stop)</option>
+        </select>
       </label>
 
       <label className="booking-label">
@@ -113,7 +130,9 @@ export default function BookingForm({
       {bookingMessage && (
         <p
           className={`booking-message ${
-            bookingMessage.startsWith(language === "en" ? "Part request" : "अनुरोध सफल")
+            bookingMessage.startsWith(
+              language === "en" ? "Part request" : "अनुरोध सफल"
+            )
               ? "success"
               : "error"
           }`}

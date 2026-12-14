@@ -6,10 +6,26 @@ import L from "leaflet";
 import "../styles/SlotDetails.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/SlotDetails";
-import { generateBillAndDeductStock } from "../services/billingService";
+import {
+  createPendingHoldOrder,
+  updateHoldOrderCheckout,
+} from "../services/billingService";
 import { listOrganizations } from "../services/orgService";
+import { createUrgentRequest } from "../services/requestsService";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
+
+const ROLE_LABELS = {
+  factory: "Factory",
+  dealer: "Dealer",
+  repair_shop: "Repair Shop",
+};
+
+const PAYMENT_MODES = [
+  { value: "upi", label: "UPI (Immediate Settlement)" },
+  { value: "challan", label: "Challan / Pay on Pickup" },
+  { value: "gateway", label: "Online Gateway" },
+];
 
 // Custom maroon marker
 const customMarker = new L.Icon({
@@ -36,7 +52,11 @@ export default function SlotDetails({
 
   const [step, setStep] = useState(1);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [bookingId, setBookingId] = useState(null);
+  const [pendingOrderId, setPendingOrderId] = useState(null);
+  const [urgentAlertStatus, setUrgentAlertStatus] = useState("");
+
+  const isLineDown = bookingDetails.urgency === "line_down";
+  const paymentMode = bookingDetails.paymentMode || "upi";
 
   const partTitle = slot.part_name || slot.address;
   const unitPrice = Number(slot.unit_price ?? slot.price ?? 0);
@@ -45,6 +65,7 @@ export default function SlotDetails({
       ? slot.is_available
       : Boolean(slot.active ?? true);
   const supplierName = slot.org_name || slot.host?.name || "Verified Supplier";
+  const supplierRole = ROLE_LABELS[slot.org_role] || slot.org_role || "Supplier";
   const supplierPhone = slot.org_phone || slot.host?.phone || "—";
 
   const lat =
@@ -56,25 +77,81 @@ export default function SlotDetails({
       ? Number(slot.lng)
       : slot.location?.coordinates?.[0];
 
+  const resolveBuyerOrgId = async () => {
+    let resolvedId = buyerOrg?.id;
+    if (!resolvedId || resolvedId === slot.org_id) {
+      const orgs = await listOrganizations();
+      const altBuyer = orgs.find((o) => o.id !== slot.org_id);
+      resolvedId = altBuyer?.id;
+    }
+    return resolvedId;
+  };
+
+  const toggleLineDownUrgency = () => {
+    setBookingDetails((prev) => ({
+      ...prev,
+      urgency: prev.urgency === "line_down" ? "standard" : "line_down",
+    }));
+  };
+
+  const handleBroadcastLineDown = async () => {
+    setUrgentAlertStatus("");
+    try {
+      const requesterOrgId = buyerOrg?.id || (await resolveBuyerOrgId());
+      if (!requesterOrgId) {
+        setUrgentAlertStatus("Organization profile missing for broadcast.");
+        return;
+      }
+      const qty = Number.parseInt(bookingDetails.noOfSlots, 10) || 1;
+      await createUrgentRequest({
+        requester_org_id: requesterOrgId,
+        part_query: `${partTitle}${slot.part_number ? ` (${slot.part_number})` : ""}`,
+        category: slot.category || "Bearings",
+        qty_needed: qty,
+        is_line_down: true,
+      });
+      setBookingDetails((prev) => ({ ...prev, urgency: "line_down" }));
+      setUrgentAlertStatus(
+        "Line Down Urgent Request broadcast to nearby factories & dealers."
+      );
+    } catch (err) {
+      setUrgentAlertStatus(
+        err.message || "Failed to broadcast Line Down request."
+      );
+    }
+  };
+
   const handlePaymentSubmit = async () => {
-    if (!bookingDetails.paymentRFID) {
+    if (paymentMode !== "challan" && !bookingDetails.paymentRFID?.trim()) {
       alert(t.enterRFIDAlert);
       return;
     }
-    if (!bookingId) {
+    if (!pendingOrderId) {
       alert("Request ID missing. Please complete part request first.");
       return;
     }
-    setShowSuccessModal(true);
+    try {
+      await updateHoldOrderCheckout(pendingOrderId, {
+        paymentMode,
+        paymentRef: bookingDetails.paymentRFID || "CHALLAN-PICKUP",
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      alert(err.message || "Failed to save payment preference.");
+    }
   };
 
   const resetBooking = () => {
     setShowSuccessModal(false);
     setStep(1);
+    setPendingOrderId(null);
+    setUrgentAlertStatus("");
     setBookingDetails({
       fromTime: "",
       toTime: "",
       noOfSlots: 1,
+      urgency: "standard",
+      paymentMode: "upi",
       acceptedTerms: false,
       paymentRFID: "",
     });
@@ -94,29 +171,35 @@ export default function SlotDetails({
     }
 
     try {
-      let resolvedBuyerOrgId = buyerOrg?.id;
-      if (!resolvedBuyerOrgId || resolvedBuyerOrgId === slot.org_id) {
-        const orgs = await listOrganizations();
-        const altBuyer = orgs.find((o) => o.id !== slot.org_id);
-        resolvedBuyerOrgId = altBuyer?.id;
-      }
-
+      const resolvedBuyerOrgId = await resolveBuyerOrgId();
       if (!resolvedBuyerOrgId) {
         alert("No distinct buyer organization available to complete request.");
         return;
       }
 
       const qty = Number.parseInt(bookingDetails.noOfSlots, 10) || 1;
-      const bill = await generateBillAndDeductStock({
+      const machineIds = (bookingDetails.slots || [])
+        .map((s) => s.vehicleNumber)
+        .filter(Boolean)
+        .join(", ");
+
+      const order = await createPendingHoldOrder({
         sellerOrgId: slot.org_id,
         buyerOrgId: resolvedBuyerOrgId,
         partId: slot.id,
-        qtyBilled: qty,
-        totalAmount: unitPrice * qty,
-        paymentMode: "challan",
+        partName: partTitle,
+        partNumber: slot.part_number,
+        category: slot.category,
+        unitPrice,
+        qtyNeeded: qty,
+        urgency: bookingDetails.urgency || "standard",
+        fromTime: bookingDetails.fromTime,
+        toTime: bookingDetails.toTime,
+        machineId: machineIds,
+        paymentMode: bookingDetails.paymentMode || "upi",
       });
 
-      setBookingId(bill.id);
+      setPendingOrderId(order.id);
       setStep(2);
     } catch (error) {
       alert(error.message || "Part request failed");
@@ -164,7 +247,7 @@ export default function SlotDetails({
                       color: isAvailable ? "#155724" : "#721c24",
                     }}
                   >
-                    {isAvailable ? "In Stock / Available" : "Out of Stock"}
+                    {isAvailable ? "Available" : "Out of Stock"}
                   </span>
                 </td>
               </tr>
@@ -175,11 +258,17 @@ export default function SlotDetails({
               <tr>
                 <td>{t.host}</td>
                 <td>
-                  {supplierName}
-                  {slot.industrial_zone ? ` (${slot.industrial_zone})` : ""}
+                  {supplierName} ({supplierRole})
+                  {slot.industrial_zone ? ` • ${slot.industrial_zone}` : ""}
                   {slot.is_verified ? " ✓ Verified" : ""}
                 </td>
               </tr>
+              {typeof slot.distance_km === "number" && (
+                <tr>
+                  <td>Distance</td>
+                  <td>{slot.distance_km} km away</td>
+                </tr>
+              )}
               <tr>
                 <td>{t.phone}</td>
                 <td>{supplierPhone}</td>
@@ -209,7 +298,7 @@ export default function SlotDetails({
               />
               <Marker position={[lat, lng]} icon={customMarker}>
                 <Popup>
-                  {partTitle} — {supplierName}
+                  {partTitle} — {supplierName} ({supplierRole})
                 </Popup>
               </Marker>
             </MapContainer>
@@ -219,16 +308,51 @@ export default function SlotDetails({
         </div>
       </div>
 
-      {/* Booking steps in separate section */}
+      {/* Booking / Hold Request + Invoice + Checkout Steps */}
       <div className="booking-section">
         {step === 1 && (
-          <BookingForm
-            bookingDetails={bookingDetails}
-            setBookingDetails={setBookingDetails}
-            onSubmit={handleRequestSubmit}
-            bookingMessage={bookingMessage}
-            maxSlots={isAvailable ? undefined : 0}
-          />
+          <>
+            <div
+              style={{
+                width: "min(100%, 26rem)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.5rem",
+              }}
+            >
+              <button
+                type="button"
+                onClick={toggleLineDownUrgency}
+                className="booking-btn"
+                style={{
+                  backgroundColor: isLineDown ? "#dc3545" : "#856404",
+                }}
+              >
+                {isLineDown
+                  ? "LINE DOWN ACTIVE (Click for Standard)"
+                  : "Line Down — Urgent Request"}
+              </button>
+              <button
+                type="button"
+                onClick={handleBroadcastLineDown}
+                className="booking-btn"
+                style={{ backgroundColor: "#dc3545" }}
+              >
+                Broadcast Immediate Line Down Alert to Zone
+              </button>
+              {urgentAlertStatus && (
+                <p className="booking-message success">{urgentAlertStatus}</p>
+              )}
+            </div>
+
+            <BookingForm
+              bookingDetails={bookingDetails}
+              setBookingDetails={setBookingDetails}
+              onSubmit={handleRequestSubmit}
+              bookingMessage={bookingMessage}
+              maxSlots={isAvailable ? undefined : 0}
+            />
+          </>
         )}
 
         {step === 2 && (
@@ -250,8 +374,56 @@ export default function SlotDetails({
         {step === 3 && (
           <div className="payment-section">
             <h3>{t.paymentTitle}</h3>
-            <p>{t.paymentInstruction}</p>
-            {slot.qrCode && (
+            <p>
+              Select your preferred settlement method. The supplier will approve
+              and issue the final digital bill / challan.
+            </p>
+
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.35rem",
+                width: "min(100%, 24rem)",
+                fontWeight: 600,
+              }}
+            >
+              Payment Mode:
+              <select
+                name="paymentMode"
+                value={paymentMode}
+                onChange={(e) =>
+                  setBookingDetails((prev) => ({
+                    ...prev,
+                    paymentMode: e.target.value,
+                  }))
+                }
+                className="rfid-input"
+                style={{ width: "100%" }}
+              >
+                {PAYMENT_MODES.map((mode) => (
+                  <option key={mode.value} value={mode.value}>
+                    {mode.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {paymentMode === "upi" && <p>{t.paymentInstruction}</p>}
+            {paymentMode === "challan" && (
+              <p>
+                Challan / Pay on Pickup selected — settle upon gate pass pickup
+                after supplier approval.
+              </p>
+            )}
+            {paymentMode === "gateway" && (
+              <p>
+                Online Gateway selected — enter your gateway transaction
+                reference below.
+              </p>
+            )}
+
+            {slot.qrCode && paymentMode === "upi" && (
               <div className="slot-qrcode">
                 <img
                   src={`${API_BASE_URL}/api/upload/${slot.qrCode}`}
@@ -260,8 +432,18 @@ export default function SlotDetails({
                 />
               </div>
             )}
-            <label>
-              {t.enterPaymentRFID}
+
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.35rem",
+                width: "min(100%, 24rem)",
+              }}
+            >
+              {paymentMode === "challan"
+                ? "Pickup Note / Gate Ref (optional):"
+                : t.enterPaymentRFID}
               <input
                 type="text"
                 name="paymentRFID"
@@ -272,12 +454,20 @@ export default function SlotDetails({
                     paymentRFID: e.target.value,
                   })
                 }
-                placeholder={t.paymentPlaceholder}
+                placeholder={
+                  paymentMode === "challan"
+                    ? "Optional driver / gate reference"
+                    : t.paymentPlaceholder
+                }
                 className="rfid-input"
+                style={{ width: "100%" }}
               />
             </label>
+
             <button className="payment-btn" onClick={handlePaymentSubmit}>
-              {t.paymentBtn}
+              {paymentMode === "challan"
+                ? "Confirm Hold (Pay on Pickup Challan)"
+                : t.paymentBtn}
             </button>
           </div>
         )}
@@ -287,7 +477,10 @@ export default function SlotDetails({
         <div className="modal-overlay">
           <div className="modal-content">
             <h3>{t.bookingSuccessTitle}</h3>
-            <p>{t.bookingSuccessMessage}</p>
+            <p>
+              Hold request recorded ({PAYMENT_MODES.find((m) => m.value === paymentMode)?.label}).
+              Supplier will approve & generate the bill/challan from their dashboard.
+            </p>
             <button onClick={resetBooking} className="success-btn">
               {t.bookingSuccessBtn}
             </button>

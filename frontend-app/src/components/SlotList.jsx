@@ -5,6 +5,12 @@ import texts from "../translations/SlotList";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 
+const ROLE_LABELS = {
+  factory: "Factory",
+  dealer: "Dealer",
+  repair_shop: "Repair Shop",
+};
+
 export default function SlotList({ slots, onSelect }) {
   const { language } = useLanguage();
   const t = texts[language] || texts.en;
@@ -15,6 +21,9 @@ export default function SlotList({ slots, onSelect }) {
         const partId = slot.id || slot._id;
         const partTitle = slot.part_name || slot.address;
         const partNumber = slot.part_number;
+        const category = slot.category;
+        const roleLabel =
+          ROLE_LABELS[slot.org_role] || slot.org_role || "Supplier";
         const unitPrice = slot.unit_price ?? slot.price ?? 0;
         const isAvailable =
           typeof slot.is_available === "boolean"
@@ -46,12 +55,12 @@ export default function SlotList({ slots, onSelect }) {
                   ))
                 ) : (
                   <span className="slot-placeholder">
-                    {slot.category || "Spare Part"}
+                    {category || "Spare Part"}
                   </span>
                 )}
               </div>
 
-              {/* Public Part Info (never exposes raw stock quantity) */}
+              {/* Public Part Card Info (hides exact stock quantities) */}
               <div className="slot-info">
                 <h4 className="slot-address">{partTitle}</h4>
                 {partNumber && (
@@ -59,15 +68,35 @@ export default function SlotList({ slots, onSelect }) {
                     <strong>Part #:</strong> {partNumber}
                   </p>
                 )}
-                {slot.org_name && (
+                {category && (
                   <p>
-                    {slot.org_name}
-                    {slot.industrial_zone ? ` (${slot.industrial_zone})` : ""}
-                    {typeof slot.distance_km === "number"
-                      ? ` • ${slot.distance_km} km`
-                      : ""}
+                    <strong>Category:</strong> {category}
                   </p>
                 )}
+                {slot.org_name && (
+                  <p>
+                    {slot.org_name}{" "}
+                    <span
+                      style={{
+                        display: "inline-block",
+                        padding: "0.1rem 0.45rem",
+                        borderRadius: "0.25rem",
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                        backgroundColor: "#eef2f7",
+                        color: "#333333",
+                      }}
+                    >
+                      {roleLabel}
+                    </span>
+                  </p>
+                )}
+                <p>
+                  {slot.industrial_zone ? `${slot.industrial_zone}` : ""}
+                  {typeof slot.distance_km === "number"
+                    ? `${slot.industrial_zone ? " • " : ""}${slot.distance_km} km`
+                    : ""}
+                </p>
                 <p>
                   <span
                     style={{
@@ -80,7 +109,7 @@ export default function SlotList({ slots, onSelect }) {
                       color: isAvailable ? "#155724" : "#721c24",
                     }}
                   >
-                    {isAvailable ? "In Stock / Available" : "Out of Stock"}
+                    {isAvailable ? "Available" : "Out of Stock"}
                   </span>
                 </p>
                 <p>

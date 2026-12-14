@@ -1,88 +1,183 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import "../styles/MyBookings.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/MyBookings";
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
+import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import {
+  getActiveDemoOrganization,
+  getOrganizationByOwner,
+} from "../services/orgService";
+import {
+  listBillsForOrg,
+  listHoldOrdersForOrg,
+} from "../services/billingService";
+
+const PAYMENT_MODE_LABELS = {
+  upi: "UPI",
+  challan: "Challan / Pay on Pickup",
+  gateway: "Online Gateway",
+};
+
 export default function MyBookings() {
   const { language } = useLanguage();
+  const t = texts[language] || texts.en;
 
- 
-  const t = texts[language];
-
-  const [bookings, setBookings] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [confirmModal, setConfirmModal] = useState(null); // For confirmation modal
 
   useEffect(() => {
-    const fetchBookings = async () => {
+    let active = true;
+
+    const loadBuyerOrdersAndBills = async () => {
       try {
-        const token = localStorage.getItem("token");
-        if (!token) throw new Error("Authentication token missing");
-
-        const res = await axios.get(`${API_BASE_URL}/api/booking/mybookings`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (!Array.isArray(res.data)) {
-          throw new Error("Invalid data format received");
+        let org = null;
+        if (isSupabaseConfigured && supabase) {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user?.id) {
+            org = await getOrganizationByOwner(user.id);
+          }
+        } else {
+          org = getActiveDemoOrganization();
         }
 
-        setBookings(res.data);
+        if (!org?.id) {
+          if (active) {
+            setOrders([]);
+            setBills([]);
+            setLoading(false);
+          }
+          return;
+        }
+
+        const [holdOrders, orgBills] = await Promise.all([
+          listHoldOrdersForOrg(org.id),
+          listBillsForOrg(org.id),
+        ]);
+
+        if (!active) return;
+        setOrders(holdOrders.filter((o) => o.buyer_org_id === org.id));
+        setBills(orgBills.filter((b) => b.buyer_org_id === org.id));
       } catch (err) {
-        console.error("Fetch bookings error:", err);
-        setError(t.error);
+        console.error("Failed to load part requests/bills:", err);
+        if (active) setError(t.error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
-    fetchBookings();
+    loadBuyerOrdersAndBills();
+    return () => {
+      active = false;
+    };
   }, [t.error]);
-
-  const validBookings = bookings.filter((b) => b && b.parkingSlot);
 
   if (loading) return <p className="bookings-loading">{t.loading}</p>;
   if (error) return <p className="bookings-error">{error}</p>;
-  if (validBookings.length === 0) return <p className="bookings-empty">{t.noBookings}</p>;
+  if (orders.length === 0 && bills.length === 0) {
+    return <p className="bookings-empty">{t.noBookings}</p>;
+  }
 
   return (
     <div className="bookings-container">
       <h3 className="bookings-title">{t.myBookings}</h3>
-      {message && <p className="bookings-message">{message}</p>}
-      <ul className="bookings-list">
-        {validBookings.map((booking) => {
-          const slotAddress = booking.parkingSlot?.address || t.unknown;
-          const fromTime = booking.fromTime ? new Date(booking.fromTime).toLocaleString() : "N/A";
-          const toTime = booking.toTime ? new Date(booking.toTime).toLocaleString() : "N/A";
-          const status = booking.status || t.unknown;
 
-          return (
-            <li key={booking._id} className="booking-card">
-              <p>
-                <strong>{t.address}</strong> {slotAddress}
-              </p>
-              <p>
-                <strong>{t.from}</strong> {fromTime}
-              </p>
-              <p>
-                <strong>{t.to}</strong> {toTime}
-              </p>
-              <p>
-                <strong>{t.slotsBooked}</strong> {booking.noOfSlots ?? "N/A"}
-              </p>
-              <p>
-                <strong>{t.totalPaid}</strong> ₹{booking.totalAmount ?? "N/A"}
-              </p>
-              <p className={`booking-status ${status.toLowerCase()}`}>
-                <strong>{t.status}</strong> {status}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
+      {orders.length > 0 && (
+        <ul className="bookings-list">
+          {orders.map((order) => {
+            const partLabel =
+              order.part?.part_name || order.part_name || t.unknown;
+            const total =
+              Math.round(
+                Number(order.qty_needed || 1) *
+                  Number(order.unit_price || 0) *
+                  100
+              ) / 100;
+            const badgeClass =
+              order.status === "billed"
+                ? "confirmed"
+                : order.status === "cancelled"
+                ? "cancelled"
+                : "pending";
+
+            return (
+              <li key={order.id} className="booking-card">
+                <p>
+                  <strong>{t.address}</strong> {partLabel}
+                  {order.part_number ? ` (${order.part_number})` : ""}
+                </p>
+                {order.seller?.name && (
+                  <p>
+                    <strong>Supplier:</strong> {order.seller.name} (
+                    {order.seller.industrial_zone})
+                  </p>
+                )}
+                <p>
+                  <strong>{t.slotsBooked}</strong> {order.qty_needed} •{" "}
+                  <strong>Urgency:</strong>{" "}
+                  {order.urgency === "line_down" ? "Line Down" : "Standard"}
+                </p>
+                <p>
+                  <strong>Payment Mode:</strong>{" "}
+                  {PAYMENT_MODE_LABELS[order.payment_mode] ||
+                    order.payment_mode}
+                </p>
+                <p>
+                  <strong>Estimated Total:</strong> ₹{total}
+                </p>
+                <p className={`booking-status ${badgeClass}`}>
+                  <strong>{t.status}</strong> {order.status}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {bills.length > 0 && (
+        <>
+          <h3 className="bookings-title">Generated Bills / Challans</h3>
+          <ul className="bookings-list">
+            {bills.map((bill) => {
+              const badgeClass =
+                bill.status === "paid" || bill.status === "completed"
+                  ? "confirmed"
+                  : bill.status === "cancelled"
+                  ? "cancelled"
+                  : "pending";
+              return (
+                <li key={bill.id} className="booking-card">
+                  <p>
+                    <strong>Part:</strong>{" "}
+                    {bill.part?.part_name || bill.part_id}
+                  </p>
+                  <p>
+                    <strong>Seller:</strong>{" "}
+                    {bill.seller?.name || bill.seller_org_id}
+                  </p>
+                  <p>
+                    <strong>Qty Billed:</strong> {bill.qty_billed}
+                  </p>
+                  <p>
+                    <strong>Payment Mode:</strong>{" "}
+                    {PAYMENT_MODE_LABELS[bill.payment_mode] ||
+                      bill.payment_mode}
+                  </p>
+                  <p>
+                    <strong>{t.totalPaid}</strong> ₹{bill.total_amount}
+                  </p>
+                  <p className={`booking-status ${badgeClass}`}>
+                    <strong>{t.status}</strong> {bill.status}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

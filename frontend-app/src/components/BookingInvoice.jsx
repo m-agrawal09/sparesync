@@ -3,25 +3,36 @@ import "../styles/BookingInvoice.css";
 import { useLanguage } from "./LanguageContext";
 import texts from "../translations/BookingInvoice";
 
-export default function BookingInvoice({ bookingDetails, setBookingDetails, slotPrice, onConfirm, errorMessage }) {
+const PAYMENT_MODES = [
+  { value: "upi", label: "UPI (Immediate Settlement)" },
+  { value: "challan", label: "Challan / Pay on Pickup" },
+  { value: "gateway", label: "Online Gateway" },
+];
+
+export default function BookingInvoice({
+  bookingDetails,
+  setBookingDetails,
+  slotPrice,
+  onConfirm,
+  errorMessage,
+}) {
   const { language } = useLanguage();
+  const t = texts[language] || texts.en;
 
-  const from = new Date(bookingDetails.fromTime);
-  const to = new Date(bookingDetails.toTime);
-  const durationMs = to - from;
-  const durationHoursFloat = durationMs / (1000 * 60 * 60);
-
-  // Duration in total hours, rounded to 2 decimal places
-  const durationHours = Math.ceil(durationHoursFloat * 100) / 100;
-
+  const qty = Math.max(1, Number.parseInt(bookingDetails.noOfSlots, 10) || 1);
+  const from = bookingDetails.fromTime ? new Date(bookingDetails.fromTime) : null;
+  const to = bookingDetails.toTime ? new Date(bookingDetails.toTime) : null;
+  const durationMs = from && to ? Math.max(0, to - from) : 0;
+  const durationHours = Math.ceil((durationMs / (1000 * 60 * 60)) * 100) / 100;
   const durationDays = Math.floor(durationHours / 24);
   const durationRemainingHours = Math.round((durationHours % 24) * 100) / 100;
 
-  // Total amount based on ceiling of days
-  const totalDays = Math.ceil(durationHours / 24);
-  const totalAmount = bookingDetails.noOfSlots * slotPrice * totalDays;
+  const totalAmount = Math.round(qty * Number(slotPrice || 0) * 100) / 100;
+  const urgencyLabel =
+    bookingDetails.urgency === "line_down"
+      ? "Line Down (Urgent)"
+      : "Standard";
 
-  
   const handleCheckboxChange = (e) => {
     setBookingDetails((prev) => ({
       ...prev,
@@ -29,31 +40,60 @@ export default function BookingInvoice({ bookingDetails, setBookingDetails, slot
     }));
   };
 
-
-  const t = texts[language];
+  const handlePaymentModeChange = (e) => {
+    setBookingDetails((prev) => ({
+      ...prev,
+      paymentMode: e.target.value,
+    }));
+  };
 
   return (
     <div className="invoice-container">
       <h3 className="invoice-title">{t.invoiceTitle}</h3>
       <p className="invoice-line">
-        {t.numberOfSlots} <b>{bookingDetails.noOfSlots}</b>
+        {t.numberOfSlots} <b>{qty}</b>
+      </p>
+      <p className="invoice-line">
+        Urgency: <b>{urgencyLabel}</b>
       </p>
       <p className="invoice-line">
         {t.pricePerSlot} <b>₹{slotPrice}</b>
       </p>
 
-      <p className="invoice-line">
-        {t.durationHours}{" "}
-        <b>
-          {durationDays > 0 && `${durationDays} day${durationDays > 1 ? "s" : ""} `}
-          {durationRemainingHours > 0 && `${durationRemainingHours} hr${durationRemainingHours > 1 ? "s" : ""}`}
-        </b>
-      </p>
+      {durationHours > 0 && (
+        <p className="invoice-line">
+          {t.durationHours}{" "}
+          <b>
+            {durationDays > 0 &&
+              `${durationDays} day${durationDays > 1 ? "s" : ""} `}
+            {durationRemainingHours > 0 &&
+              `${durationRemainingHours} hr${
+                durationRemainingHours > 1 ? "s" : ""
+              }`}
+          </b>
+        </p>
+      )}
 
       <p className="invoice-line">
         {t.totalAmount} <b>₹{totalAmount}</b>
       </p>
-      
+
+      <label className="invoice-line">
+        Payment Mode:
+        <select
+          name="paymentMode"
+          value={bookingDetails.paymentMode || "upi"}
+          onChange={handlePaymentModeChange}
+          className="booking-input"
+          style={{ marginTop: "0.35rem" }}
+        >
+          {PAYMENT_MODES.map((mode) => (
+            <option key={mode.value} value={mode.value}>
+              {mode.label}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <label className="invoice-checkbox">
         <input
@@ -70,7 +110,9 @@ export default function BookingInvoice({ bookingDetails, setBookingDetails, slot
       <button
         onClick={onConfirm}
         disabled={!bookingDetails.acceptedTerms}
-        className={`invoice-btn ${bookingDetails.acceptedTerms ? "active" : "disabled"}`}
+        className={`invoice-btn ${
+          bookingDetails.acceptedTerms ? "active" : "disabled"
+        }`}
       >
         {t.confirmAndPay}
       </button>
