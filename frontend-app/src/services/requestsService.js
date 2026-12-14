@@ -112,7 +112,7 @@ export async function updateUrgentRequestStatus(requestId, status) {
       .update({ status })
       .eq('id', requestId)
       .select()
-      .single();
+      .maybeSingle();
     if (error) throw error;
     return data;
   }
