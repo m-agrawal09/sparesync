@@ -12,11 +12,11 @@ const ROLE_LABELS = {
 };
 
 const CATEGORY_FALLBACK_IMAGES = {
-  Bearings: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Ball_bearing_01.jpg/640px-Ball_bearing_01.jpg",
-  "Proximity Sensors": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Inductive_proximity_sensor.jpg/640px-Inductive_proximity_sensor.jpg",
-  "V-Belts": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/V-belt.jpg/640px-V-belt.jpg",
-  "Solenoid Valves": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Solenoid_valve.jpg/640px-Solenoid_valve.jpg",
-  "PLC Modules": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Siemens_S7-1200_PLC.jpg/640px-Siemens_S7-1200_PLC.jpg",
+  Bearings: "/part-images/bearings.jpg",
+  "Proximity Sensors": "/part-images/proximity-sensors.jpg",
+  "V-Belts": "/part-images/v-belts.jpg",
+  "Solenoid Valves": "/part-images/solenoid-valves.jpg",
+  "PLC Modules": "/part-images/plc-modules.jpg",
 };
 
 export default function SlotList({ slots, onSelect }) {
