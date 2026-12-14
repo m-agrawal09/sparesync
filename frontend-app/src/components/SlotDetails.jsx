@@ -186,6 +186,7 @@ export default function SlotDetails({
       const order = await createPendingHoldOrder({
         sellerOrgId: slot.org_id,
         buyerOrgId: resolvedBuyerOrgId,
+        buyerUserId: localStorage.getItem("userId") || "demo-buyer",
         partId: slot.id,
         partName: partTitle,
         partNumber: slot.part_number,

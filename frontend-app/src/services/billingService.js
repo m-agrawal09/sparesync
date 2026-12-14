@@ -69,6 +69,7 @@ function hydrateHoldOrders(orders) {
 export async function createPendingHoldOrder({
   sellerOrgId,
   buyerOrgId,
+  buyerUserId = null,
   partId,
   partName,
   partNumber,
@@ -106,6 +107,7 @@ export async function createPendingHoldOrder({
     id: createUuid(),
     seller_org_id: sellerOrgId,
     buyer_org_id: buyerOrgId,
+    buyer_user_id: buyerUserId || null,
     part_id: partId,
     part_name: String(partName || '').trim(),
     part_number: String(partNumber || '').trim(),
@@ -153,12 +155,16 @@ export async function updateHoldOrderCheckout(orderId, { paymentMode, paymentRef
 /**
  * List hold orders where `orgId` is either buyer or seller.
  */
-export async function listHoldOrdersForOrg(orgId) {
-  if (!orgId) return [];
+export async function listHoldOrdersForOrg(orgId, userId = null) {
+  if (!orgId && !userId) return [];
   ensureMockSeedData();
   const orders = readMockStore(HOLD_ORDERS_KEY, DEFAULT_MOCK_HOLD_ORDERS);
   return hydrateHoldOrders(
-    orders.filter((o) => o.seller_org_id === orgId || o.buyer_org_id === orgId)
+    orders.filter(
+      (o) =>
+        (orgId && (o.seller_org_id === orgId || o.buyer_org_id === orgId)) ||
+        (userId && o.buyer_user_id === userId)
+    )
   );
 }
 
@@ -277,6 +283,15 @@ export async function approveHoldOrderAndGenerateBill({
       bill_id: bill.id,
     };
     writeMockStore(HOLD_ORDERS_KEY, orders);
+
+    if (orders[idx].buyer_user_id) {
+      const bills = readMockStore(STORAGE_KEYS.BILLS, []);
+      const bIdx = bills.findIndex((b) => b.id === bill.id);
+      if (bIdx !== -1) {
+        bills[bIdx] = { ...bills[bIdx], buyer_user_id: orders[idx].buyer_user_id };
+        writeMockStore(STORAGE_KEYS.BILLS, bills);
+      }
+    }
   }
 
   if (urgentRequestId) {
@@ -293,8 +308,8 @@ export async function approveHoldOrderAndGenerateBill({
 /**
  * List bills/challans where `orgId` is either buyer or seller.
  */
-export async function listBillsForOrg(orgId) {
-  if (!orgId) return [];
+export async function listBillsForOrg(orgId, userId = null) {
+  if (!orgId && !userId) return [];
 
   if (isSupabaseConfigured) {
     const { data, error } = await supabase
@@ -316,7 +331,11 @@ export async function listBillsForOrg(orgId) {
   const partMap = new Map(parts.map((p) => [p.id, p]));
 
   return bills
-    .filter((b) => b.seller_org_id === orgId || b.buyer_org_id === orgId)
+    .filter(
+      (b) =>
+        (orgId && (b.seller_org_id === orgId || b.buyer_org_id === orgId)) ||
+        (userId && b.buyer_user_id === userId)
+    )
     .map((b) => ({
       ...b,
       seller: orgMap.get(b.seller_org_id) || null,

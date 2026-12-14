@@ -44,7 +44,9 @@ export default function MyBookings() {
           org = getActiveDemoOrganization();
         }
 
-        if (!org?.id) {
+        const currentUserId = localStorage.getItem("userId") || "demo-buyer";
+
+        if (!org?.id && !currentUserId) {
           if (active) {
             setOrders([]);
             setBills([]);
@@ -54,13 +56,25 @@ export default function MyBookings() {
         }
 
         const [holdOrders, orgBills] = await Promise.all([
-          listHoldOrdersForOrg(org.id),
-          listBillsForOrg(org.id),
+          listHoldOrdersForOrg(org?.id, currentUserId),
+          listBillsForOrg(org?.id, currentUserId),
         ]);
 
         if (!active) return;
-        setOrders(holdOrders.filter((o) => o.buyer_org_id === org.id));
-        setBills(orgBills.filter((b) => b.buyer_org_id === org.id));
+        setOrders(
+          holdOrders.filter(
+            (o) =>
+              (org?.id && o.buyer_org_id === org.id) ||
+              (currentUserId && o.buyer_user_id === currentUserId)
+          )
+        );
+        setBills(
+          orgBills.filter(
+            (b) =>
+              (org?.id && b.buyer_org_id === org.id) ||
+              (currentUserId && b.buyer_user_id === currentUserId)
+          )
+        );
       } catch (err) {
         console.error("Failed to load part requests/bills:", err);
         if (active) setError(t.error);
