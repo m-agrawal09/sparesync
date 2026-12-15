@@ -41,6 +41,7 @@ export default function AuthPage() {
         setUserName(decoded.name || "User");
       } catch (err) {
         localStorage.clear();
+        window.dispatchEvent(new Event("sparesync-auth-changed"));
       }
     }
   }, []);
@@ -71,8 +72,22 @@ export default function AuthPage() {
     try {
       const res = await axios.post(`${backendURL}/register`, formData);
       setMessage(res.data.message);
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("userAuth", "false");
+      if (res.data.token) {
+        localStorage.setItem("token", res.data.token);
+        localStorage.setItem("userAuth", "true");
+        try {
+          const decoded = jwtDecode(res.data.token);
+          const regUserId = decoded.userId || decoded.id || decoded._id;
+          if (regUserId) {
+            localStorage.setItem("userId", regUserId);
+          }
+        } catch (_err) {
+          // ignore decode fallback
+        }
+        window.dispatchEvent(new Event("sparesync-auth-changed"));
+      } else {
+        localStorage.setItem("userAuth", "false");
+      }
       setDashboardRole(formData.role);
       setUserName(formData.name);
     } catch (err) {
@@ -111,6 +126,7 @@ export default function AuthPage() {
         localStorage.setItem("userId", userId);
         localStorage.setItem("userAuth", "true");
         localStorage.setItem("token", res.data.token);
+        window.dispatchEvent(new Event("sparesync-auth-changed"));
 
         setMessage(`${res.data.message}, ${t.welcome} ${res.data.name}!`);
         setDashboardRole(decoded.role || res.data.role || "user");

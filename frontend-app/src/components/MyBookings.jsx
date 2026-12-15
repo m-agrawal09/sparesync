@@ -6,6 +6,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
   getActiveDemoOrganization,
   getOrganizationByOwner,
+  listOrganizations,
 } from "../services/orgService";
 import {
   listBillsForOrg,
@@ -39,6 +40,10 @@ export default function MyBookings() {
           } = await supabase.auth.getUser();
           if (user?.id) {
             org = await getOrganizationByOwner(user.id);
+          }
+          if (!org) {
+            const orgs = await listOrganizations();
+            org = orgs.find((o) => o.role === "factory") || orgs[0] || null;
           }
         } else {
           org = getActiveDemoOrganization();

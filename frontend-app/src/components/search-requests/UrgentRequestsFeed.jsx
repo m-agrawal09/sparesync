@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   listUrgentRequests,
   subscribeToUrgentRequests,
@@ -13,7 +13,11 @@ const ROLE_LABELS = {
   repair_shop: "Repair Shop",
 };
 
-export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
+export default function UrgentRequestsFeed({
+  activeOrg,
+  buyerCoords,
+  onUrgentSummaryChange,
+}) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -47,33 +51,47 @@ export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
   const refLng = buyerCoords?.lng ?? activeOrg?.lng;
   const activeZone = activeOrg?.industrial_zone;
 
-  const openRequests = requests
-    .filter((req) => req.status === "open")
-    .filter((req) => {
-      if (showAllZones || !activeZone || !req.requester?.industrial_zone) {
-        return true;
-      }
-      return req.requester.industrial_zone === activeZone;
-    })
-    .map((req) => {
-      const reqLat = req.requester?.lat;
-      const reqLng = req.requester?.lng;
-      const distanceKm =
-        typeof refLat === "number" &&
-        typeof refLng === "number" &&
-        typeof reqLat === "number" &&
-        typeof reqLng === "number"
-          ? calculateDistanceKm(refLat, refLng, Number(reqLat), Number(reqLng))
-          : null;
-      return { ...req, distanceKm };
-    })
-    .sort((a, b) => {
-      if (a.is_line_down !== b.is_line_down) return a.is_line_down ? -1 : 1;
-      if (a.distanceKm !== null && b.distanceKm !== null) {
-        return a.distanceKm - b.distanceKm;
-      }
-      return new Date(b.created_at) - new Date(a.created_at);
-    });
+  const openRequests = useMemo(() => {
+    return requests
+      .filter((req) => req.status === "open")
+      .filter((req) => {
+        if (showAllZones || !activeZone || !req.requester?.industrial_zone) {
+          return true;
+        }
+        return req.requester.industrial_zone === activeZone;
+      })
+      .map((req) => {
+        const reqLat = req.requester?.lat;
+        const reqLng = req.requester?.lng;
+        const distanceKm =
+          typeof refLat === "number" &&
+          typeof refLng === "number" &&
+          typeof reqLat === "number" &&
+          typeof reqLng === "number"
+            ? calculateDistanceKm(refLat, refLng, Number(reqLat), Number(reqLng))
+            : null;
+        return { ...req, distanceKm };
+      })
+      .sort((a, b) => {
+        if (a.is_line_down !== b.is_line_down) return a.is_line_down ? -1 : 1;
+        if (a.distanceKm !== null && b.distanceKm !== null) {
+          return a.distanceKm - b.distanceKm;
+        }
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+  }, [requests, showAllZones, activeZone, refLat, refLng]);
+
+  useEffect(() => {
+    if (typeof onUrgentSummaryChange === "function") {
+      const allOpen = requests.filter((r) => r.status === "open");
+      const lineDownCount = allOpen.filter((r) => r.is_line_down).length;
+      onUrgentSummaryChange({
+        totalOpen: openRequests.length,
+        allZonesOpen: allOpen.length,
+        lineDownCount,
+      });
+    }
+  }, [requests, openRequests.length, onUrgentSummaryChange]);
 
   const handleRespond = async (req, nextStatus) => {
     try {
@@ -88,18 +106,19 @@ export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
   };
 
   return (
-    <section className="urgent-feed-section">
-      <h3 className="section-title">
-        Live Urgent Requests Feed
-        {activeZone && !showAllZones ? ` (${activeZone})` : " (All Zones)"}
-      </h3>
+    <section id="urgent-requests-feed" className="urgent-feed-section">
+      <div className="urgent-feed-header-bar">
+        <div className="urgent-feed-title-group">
+          <h3 className="urgent-feed-heading">
+            Live Urgent Requests Feed
+            {activeZone && !showAllZones ? ` (${activeZone})` : " (All Zones)"}
+          </h3>
+          <span className="urgent-feed-count">
+            <span className="urgent-feed-dot" aria-hidden="true" />
+            {openRequests.length} open
+          </span>
+        </div>
 
-      <div className="urgent-feed-toolbar">
-        <span className="urgent-feed-count">
-          <span className="urgent-feed-dot" aria-hidden="true" />
-          {openRequests.length} open request
-          {openRequests.length === 1 ? "" : "s"} nearby
-        </span>
         {activeZone && (
           <button
             type="button"
@@ -113,8 +132,8 @@ export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
         )}
       </div>
 
-      {actionStatus && <p className="success-text">{actionStatus}</p>}
-      {error && <p className="error-text">{error}</p>}
+      {actionStatus && <p className="urgent-status-notice">{actionStatus}</p>}
+      {error && <p className="urgent-error-notice">{error}</p>}
 
       {loading ? (
         <p className="urgent-empty-card">Loading live urgent requests...</p>
@@ -145,7 +164,7 @@ export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
                     }`}
                   >
                     {req.is_line_down
-                      ? "Line Down — Urgent"
+                      ? "Line Down • Urgent"
                       : "Urgent Request"}
                   </span>
                   <span className="urgent-zone-meta">
@@ -162,7 +181,7 @@ export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
 
                 <div className="urgent-specs-row">
                   <div className="urgent-spec-item">
-                    <span className="urgent-spec-label">Category</span>
+                    <span className="urgent-spec-label">Category / Line</span>
                     <span className="urgent-spec-value">{req.category}</span>
                   </div>
                   <div className="urgent-spec-item">
@@ -191,7 +210,7 @@ export default function UrgentRequestsFeed({ activeOrg, buyerCoords }) {
                     className="urgent-respond-btn"
                     onClick={() => handleRespond(req, "matched")}
                   >
-                    Respond / I Have Stock
+                    Commit & Share Stock
                   </button>
                   <button
                     type="button"

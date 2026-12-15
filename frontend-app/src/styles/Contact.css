@@ -2,10 +2,7 @@
   width: 100%;
   padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2.5rem);
   min-height: 100dvh;
-  background:
-    linear-gradient(rgba(246, 244, 241, 0.7), rgba(246, 244, 241, 0.7)),
-    url("Warehouse.png") no-repeat center center fixed;
-  background-size: cover;
+  background-color: var(--bg-color);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;

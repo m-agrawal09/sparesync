@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import SlotList from "./SlotList";
 import SlotDetails from "./SlotDetails";
 import MyBookings from "./MyBookings";
@@ -13,8 +13,13 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import {
   getActiveDemoOrganization,
   getOrganizationByOwner,
+  listOrganizations,
 } from "../services/orgService";
 import { searchPublicParts } from "../services/partsService";
+import {
+  listBillsForOrg,
+  listHoldOrdersForOrg,
+} from "../services/billingService";
 
 const PART_CATEGORIES = [
   "All",
@@ -37,8 +42,20 @@ export default function UserDashboard({ userName }) {
   const [buyerCoords, setBuyerCoords] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [onlyInStock, setOnlyInStock] = useState(true);
+  const [nearbyPriority, setNearbyPriority] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [viewMode, setViewMode] = useState("grid");
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [showUrgentModal, setShowUrgentModal] = useState(false);
+
+  const [urgentSummary, setUrgentSummary] = useState({
+    totalOpen: 0,
+    allZonesOpen: 0,
+    lineDownCount: 0,
+  });
+  const [urgentBannerDismissed, setUrgentBannerDismissed] = useState(false);
+  const [myRequestsCount, setMyRequestsCount] = useState(0);
 
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +88,7 @@ export default function UserDashboard({ userName }) {
   useEffect(() => {
     let active = true;
 
-    async function loadBuyerOrg() {
+    async function loadBuyerOrgAndCounts() {
       try {
         let org = null;
         if (isSupabaseConfigured && supabase) {
@@ -81,6 +98,10 @@ export default function UserDashboard({ userName }) {
           if (user?.id) {
             org = await getOrganizationByOwner(user.id);
           }
+          if (!org) {
+            const orgs = await listOrganizations();
+            org = orgs.find((o) => o.role === "factory") || orgs[0] || null;
+          }
         } else {
           org = getActiveDemoOrganization();
         }
@@ -89,16 +110,35 @@ export default function UserDashboard({ userName }) {
         if (org && typeof org.lat === "number" && typeof org.lng === "number") {
           setBuyerCoords({ lat: org.lat, lng: org.lng });
         }
+
+        const currentUserId = localStorage.getItem("userId") || "demo-buyer";
+        const [holdOrders, orgBills] = await Promise.all([
+          listHoldOrdersForOrg(org?.id, currentUserId),
+          listBillsForOrg(org?.id, currentUserId),
+        ]);
+        if (active) {
+          const buyerOrders = holdOrders.filter(
+            (o) =>
+              (org?.id && o.buyer_org_id === org.id) ||
+              (currentUserId && o.buyer_user_id === currentUserId)
+          );
+          const buyerBills = orgBills.filter(
+            (b) =>
+              (org?.id && b.buyer_org_id === org.id) ||
+              (currentUserId && b.buyer_user_id === currentUserId)
+          );
+          setMyRequestsCount(buyerOrders.length + buyerBills.length);
+        }
       } catch (err) {
         console.error("Failed to resolve buyer organization:", err);
       }
     }
 
-    loadBuyerOrg();
+    loadBuyerOrgAndCounts();
     return () => {
       active = false;
     };
-  }, []);
+  }, [view]);
 
   const fetchPublicParts = useCallback(async () => {
     setError(null);
@@ -106,7 +146,7 @@ export default function UserDashboard({ userName }) {
       const results = await searchPublicParts({
         query: searchQuery,
         category: selectedCategory,
-        onlyAvailable: true,
+        onlyAvailable: onlyInStock,
         buyerLat: buyerCoords?.lat,
         buyerLng: buyerCoords?.lng,
       });
@@ -117,11 +157,32 @@ export default function UserDashboard({ userName }) {
       setError(t.loadError);
       setLoading(false);
     }
-  }, [searchQuery, selectedCategory, buyerCoords, t.loadError]);
+  }, [searchQuery, selectedCategory, onlyInStock, buyerCoords, t.loadError]);
 
   useEffect(() => {
     fetchPublicParts();
   }, [fetchPublicParts]);
+
+  const displayedSlots = useMemo(() => {
+    let list = verifiedOnly
+      ? slots.filter((part) => Boolean(part.is_verified))
+      : [...slots];
+
+    if (nearbyPriority) {
+      list.sort((a, b) => {
+        const dA =
+          typeof a.distance_km === "number"
+            ? a.distance_km
+            : Number.POSITIVE_INFINITY;
+        const dB =
+          typeof b.distance_km === "number"
+            ? b.distance_km
+            : Number.POSITIVE_INFINITY;
+        return dA - dB;
+      });
+    }
+    return list;
+  }, [slots, verifiedOnly, nearbyPriority]);
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
@@ -134,6 +195,7 @@ export default function UserDashboard({ userName }) {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         });
+        setNearbyPriority(true);
         setShowLocationPicker(false);
         setAlertNotice("Sorted spare parts by your current GPS distance.");
       },
@@ -149,8 +211,34 @@ export default function UserDashboard({ userName }) {
         lat: Number(loc.coordinates[1]),
         lng: Number(loc.coordinates[0]),
       });
+      setNearbyPriority(true);
       setAlertNotice("Updated buyer coordinates and sorted parts by distance.");
     }
+  };
+
+  const handleNearbyToggle = () => {
+    setNearbyPriority((prev) => {
+      const next = !prev;
+      if (next && !buyerCoords) {
+        setShowLocationPicker(true);
+      }
+      return next;
+    });
+  };
+
+  const scrollToUrgentFeed = () => {
+    const scrollNow = () => {
+      const target = document.getElementById("urgent-requests-feed");
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+    if (view !== "slots") {
+      setView("slots");
+      setTimeout(scrollNow, 100);
+      return;
+    }
+    scrollNow();
   };
 
   const handleBack = () => {
@@ -167,192 +255,302 @@ export default function UserDashboard({ userName }) {
     fetchPublicParts();
   };
 
-  if (loading) return <p>{t.loadingSlots}</p>;
-  if (error)
+  if (loading) {
     return (
-      <p style={t.bookingErrorColor}>
-        {error}
-      </p>
+      <div className="dashboard-container">
+        <div className="dashboard-shell">
+          <p className="dashboard-empty-state">{t.loadingSlots}</p>
+        </div>
+      </div>
     );
+  }
+
+  if (error) {
+    return (
+      <div className="dashboard-container">
+        <div className="dashboard-shell">
+          <p className="dashboard-empty-state" style={t.bookingErrorColor}>
+            {error}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!selectedSlot) {
     return (
       <>
         <div className="dashboard-container">
-          <h2 className="dashboard-title">{t.userDashboard}</h2>
-          <p className="dashboard-welcome">
-            {t.welcome}, {userName}!
-            {buyerOrg?.name
-              ? ` (${buyerOrg.name} — ${buyerOrg.industrial_zone})`
-              : ""}
-          </p>
-
-          <div className="dashboard-nav">
-            <button
-              onClick={() => setView("slots")}
-              disabled={view === "slots"}
-              className={`nav-btn ${view === "slots" ? "active" : ""}`}
-            >
-              {t.availableSlots}
-            </button>
-            <button
-              onClick={() => setView("bookings")}
-              disabled={view === "bookings"}
-              className={`nav-btn ${view === "bookings" ? "active" : ""}`}
-            >
-              {t.myBookings}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowUrgentModal(true)}
-              className="nav-btn"
-              style={{
-                backgroundColor: "#dc3545",
-                borderColor: "#dc3545",
-                color: "#ffffff",
-              }}
-            >
-              Line Down — Urgent Request
-            </button>
-          </div>
-
-          {view === "slots" && (
-            <>
-              {/* Forgiving Search, Category Filter & Buyer Location Distance Controls */}
-              <div
-                style={{
-                  width: "min(100%, 64rem)",
-                  background: "rgba(255, 255, 255, 0.96)",
-                  border: "0.0625rem solid #e2e8f0",
-                  padding: "1.125rem",
-                  borderRadius: "0.875rem",
-                  boxShadow: "0 0.25rem 0.9rem rgba(15, 23, 42, 0.06)",
-                  marginBottom: "0.5rem",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.75rem",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "0.75rem",
-                    alignItems: "center",
-                  }}
-                >
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search part name, part/model #, or aliases (e.g., 6205, proximity, V-belt)..."
-                    aria-label="Search spare parts"
-                    className="booking-input"
-                    style={{ flex: "2 1 16rem" }}
-                  />
-                  <select
-                    value={selectedCategory}
-                    onChange={(e) => setSelectedCategory(e.target.value)}
-                    aria-label="Filter by category"
-                    className="booking-input"
-                    style={{ flex: "1 1 11rem" }}
-                  >
-                    {PART_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "0.5rem",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <span style={{ fontSize: "0.85rem", color: "#555" }}>
-                    {buyerCoords
-                      ? `Sorted by distance (km) from ${buyerCoords.lat.toFixed(
-                          4
-                        )}, ${buyerCoords.lng.toFixed(4)}`
-                      : "Set location to sort suppliers by distance (km)"}
+          <div className="dashboard-shell">
+            {/* Structured Left-Aligned Dashboard Header + Segmented Tabs */}
+            <section className="dashboard-header-block">
+              <div className="dashboard-title-group">
+                <h2 className="dashboard-title">{t.userDashboard}</h2>
+                <p className="dashboard-welcome">
+                  <span>
+                    {t.welcome}, {userName}
                   </span>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="nav-btn"
-                      style={{ padding: "0.4rem 0.75rem", fontSize: "0.85rem" }}
-                      onClick={handleUseGps}
-                    >
-                      Use GPS Distance
-                    </button>
-                    <button
-                      type="button"
-                      className="nav-btn"
-                      style={{ padding: "0.4rem 0.75rem", fontSize: "0.85rem" }}
-                      onClick={() => setShowLocationPicker((prev) => !prev)}
-                    >
-                      {showLocationPicker
-                        ? "Hide Map Picker"
-                        : "Pick Buyer Location"}
-                    </button>
-                  </div>
-                </div>
-
-                {showLocationPicker && (
-                  <LocationPicker onLocationChange={handleMapLocationPick} />
-                )}
+                  {buyerOrg?.name && (
+                    <span className="dashboard-org-chip">
+                      {buyerOrg.name} • {buyerOrg.industrial_zone}
+                    </span>
+                  )}
+                </p>
               </div>
 
-              {alertNotice && (
-                <p
-                  style={{
-                    width: "min(100%, 64rem)",
-                    background: "#d4edda",
-                    color: "#155724",
-                    padding: "0.6rem 0.9rem",
-                    borderRadius: "0.375rem",
-                    fontSize: "0.9rem",
-                    fontWeight: 600,
-                    textAlign: "center",
-                  }}
+              <div
+                className="segmented-tabs"
+                role="tablist"
+                aria-label="Dashboard Views"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "slots"}
+                  onClick={() => setView("slots")}
+                  className={`seg-tab-btn ${view === "slots" ? "active" : ""}`}
                 >
-                  {alertNotice}
-                </p>
-              )}
+                  <span>{t.availableSlots}</span>
+                  <span className="seg-count-pill">{displayedSlots.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "bookings"}
+                  onClick={() => setView("bookings")}
+                  className={`seg-tab-btn ${
+                    view === "bookings" ? "active" : ""
+                  }`}
+                >
+                  <span>{t.myBookings}</span>
+                  <span className="seg-count-pill">{myRequestsCount}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowUrgentModal(true)}
+                  className="seg-tab-btn urgent-trigger"
+                >
+                  <span>Line Down - Urgent Request</span>
+                  <span className="seg-count-pill urgent">
+                    {urgentSummary.allZonesOpen}
+                  </span>
+                </button>
+              </div>
+            </section>
 
-              <h3 className="section-title">{t.availableSlots}</h3>
-              {slots.length === 0 ? (
-                <p>{t.noAvailableSlots}</p>
-              ) : (
-                <SlotList slots={slots} onSelect={setSelectedSlot} />
-              )}
+            {/* Pinned Urgent Banner for immediate Line Down visibility */}
+            {urgentSummary.allZonesOpen > 0 && !urgentBannerDismissed && (
+              <div
+                className="pinned-urgent-banner"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="pinned-urgent-info">
+                  <span className="pinned-urgent-tag">Urgent Alert</span>
+                  <span>
+                    {urgentSummary.allZonesOpen} urgent request
+                    {urgentSummary.allZonesOpen === 1 ? "" : "s"} nearby -{" "}
+                    {urgentSummary.lineDownCount} Line Down
+                  </span>
+                </div>
+                <div className="pinned-urgent-actions">
+                  <button
+                    type="button"
+                    className="banner-btn-primary"
+                    onClick={scrollToUrgentFeed}
+                  >
+                    View Urgent Feed ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="banner-btn-outline"
+                    onClick={() => setShowUrgentModal(true)}
+                  >
+                    + Broadcast Line Down
+                  </button>
+                  <button
+                    type="button"
+                    className="banner-dismiss-btn"
+                    onClick={() => setUrgentBannerDismissed(true)}
+                    aria-label="Dismiss urgent banner"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
 
-              <UrgentRequestsFeed
-                activeOrg={buyerOrg}
-                buyerCoords={buyerCoords}
-              />
-            </>
-          )}
+            {alertNotice && (
+              <p className="dashboard-notice-banner">{alertNotice}</p>
+            )}
 
-          {view === "bookings" && (
-            <>
-              <MyBookings />
-              <button onClick={() => setView("slots")} className="back-btn">
-                {t.backToSlots}
-              </button>
-            </>
-          )}
+            {view === "slots" && (
+              <>
+                {/* Unified Search, Filter & Grid/List Toolbar */}
+                <div className="catalog-toolbar">
+                  <div className="toolbar-primary-row">
+                    <input
+                      id="catalog-search"
+                      name="catalogSearch"
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search parts by name, part number, OEM, category, vendor..."
+                      aria-label="Search spare parts"
+                      className="toolbar-search-input"
+                    />
+                    <select
+                      id="catalog-category"
+                      name="catalogCategory"
+                      value={selectedCategory}
+                      onChange={(e) => setSelectedCategory(e.target.value)}
+                      aria-label="Filter by category"
+                      className="toolbar-category-select"
+                    >
+                      {PART_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat === "All" ? "All Categories" : cat}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="toolbar-filter-pills">
+                      <button
+                        type="button"
+                        onClick={() => setOnlyInStock((prev) => !prev)}
+                        className={`quick-filter-pill ${
+                          onlyInStock ? "active" : ""
+                        }`}
+                      >
+                        In Stock Only
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNearbyToggle}
+                        className={`quick-filter-pill ${
+                          nearbyPriority ? "active" : ""
+                        }`}
+                      >
+                        Nearby / Fast Dispatch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVerifiedOnly((prev) => !prev)}
+                        className={`quick-filter-pill ${
+                          verifiedOnly ? "active" : ""
+                        }`}
+                      >
+                        Verified OEM
+                      </button>
+                    </div>
+
+                    <div
+                      className="view-toggle-group"
+                      role="group"
+                      aria-label="Catalog View Mode"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("grid")}
+                        className={`view-toggle-btn ${
+                          viewMode === "grid" ? "active" : ""
+                        }`}
+                      >
+                        Grid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("list")}
+                        className={`view-toggle-btn ${
+                          viewMode === "list" ? "active" : ""
+                        }`}
+                      >
+                        List
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="toolbar-location-bar">
+                    <span>
+                      {buyerCoords
+                        ? `Distance ranking active (${buyerCoords.lat.toFixed(
+                            4
+                          )}, ${buyerCoords.lng.toFixed(4)})`
+                        : "Use GPS or map pin to rank nearest industrial zones (km)"}
+                    </span>
+                    <div className="toolbar-location-actions">
+                      <button
+                        type="button"
+                        className="toolbar-mini-btn"
+                        onClick={handleUseGps}
+                      >
+                        Use GPS Distance
+                      </button>
+                      <button
+                        type="button"
+                        className="toolbar-mini-btn"
+                        onClick={() => setShowLocationPicker((prev) => !prev)}
+                      >
+                        {showLocationPicker
+                          ? "Hide Map Picker"
+                          : "Pick Buyer Location"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {showLocationPicker && (
+                    <LocationPicker onLocationChange={handleMapLocationPick} />
+                  )}
+                </div>
+
+                {/* Spare Parts Catalog */}
+                <div className="catalog-section-header">
+                  <h3 className="section-title">{t.availableSlots}</h3>
+                  <span className="catalog-result-count">
+                    Showing {displayedSlots.length} spare part
+                    {displayedSlots.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+
+                {displayedSlots.length === 0 ? (
+                  <p className="dashboard-empty-state">
+                    {t.noAvailableSlots}
+                  </p>
+                ) : (
+                  <SlotList
+                    slots={displayedSlots}
+                    onSelect={setSelectedSlot}
+                    viewMode={viewMode}
+                  />
+                )}
+
+                {/* Full Live Urgent Requests Feed */}
+                <UrgentRequestsFeed
+                  activeOrg={buyerOrg}
+                  buyerCoords={buyerCoords}
+                  onUrgentSummaryChange={setUrgentSummary}
+                />
+              </>
+            )}
+
+            {view === "bookings" && (
+              <>
+                <MyBookings />
+                <button
+                  type="button"
+                  onClick={() => setView("slots")}
+                  className="back-btn"
+                >
+                  {t.backToSlots}
+                </button>
+                <UrgentRequestsFeed
+                  activeOrg={buyerOrg}
+                  buyerCoords={buyerCoords}
+                  onUrgentSummaryChange={setUrgentSummary}
+                />
+              </>
+            )}
+          </div>
         </div>
 
         <UrgentRequestModal
@@ -361,16 +559,17 @@ export default function UserDashboard({ userName }) {
           requesterOrg={buyerOrg}
           initialQuery={searchQuery}
           initialCategory={selectedCategory}
-          onCreated={(req) =>
+          onCreated={(req) => {
+            setUrgentBannerDismissed(false);
             setAlertNotice(
               `Broadcast live: "${req.part_query}"${
                 req.is_line_down ? " (LINE DOWN)" : ""
               }`
-            )
-          }
+            );
+          }}
         />
 
-        {/* Chat widget added at bottom right */}
+        {/* Chat widget docked cleanly bottom-right */}
         <ChatWidget />
       </>
     );
@@ -388,7 +587,6 @@ export default function UserDashboard({ userName }) {
         setBookingDetails={setBookingDetails}
         bookingMessage={bookingMessage}
       />
-      {/* Chat widget added at bottom right */}
       <ChatWidget />
     </>
   );

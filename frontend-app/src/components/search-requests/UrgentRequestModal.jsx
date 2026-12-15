@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { createUrgentRequest } from "../../services/requestsService";
+import "../../styles/Modal.css";
+import "../../styles/BookingForm.css";
+import "../../styles/MyBookings.css";
 
 const CATEGORIES = [
   "Bearings",
@@ -76,11 +79,45 @@ export default function UrgentRequestModal({
   };
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true">
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Line Down Urgent Request"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-content">
-        <h3 style={{ marginTop: 0, color: "#b22222" }}>
-          Line Down — Urgent Request
-        </h3>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "0.5rem",
+          }}
+        >
+          <h3 style={{ margin: 0, color: "#991b1b" }}>
+            Line Down - Urgent Request
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            style={{
+              background: "#f1f5f9",
+              border: "0.0625rem solid #cbd5e1",
+              borderRadius: "0.375rem",
+              width: "2rem",
+              height: "2rem",
+              fontSize: "1.1rem",
+              cursor: "pointer",
+              color: "#0f172a",
+            }}
+          >
+            &times;
+          </button>
+        </div>
         {requesterOrg?.name && (
           <p style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
             Broadcasting from <strong>{requesterOrg.name}</strong> (
@@ -99,13 +136,15 @@ export default function UrgentRequestModal({
             }}
           >
             {isLineDown
-              ? "LINE DOWN ACTIVE — Critical Production Stop"
+              ? "LINE DOWN ACTIVE - Critical Production Stop"
               : "Standard Urgent Request (Click to mark Line Down)"}
           </button>
 
-          <label className="booking-label">
+          <label className="booking-label" htmlFor="urgent-part-query">
             Part Name / Model Number / Description
             <input
+              id="urgent-part-query"
+              name="partQuery"
               type="text"
               value={partQuery}
               onChange={(e) => setPartQuery(e.target.value)}
@@ -115,9 +154,11 @@ export default function UrgentRequestModal({
             />
           </label>
 
-          <label className="booking-label">
+          <label className="booking-label" htmlFor="urgent-category">
             Category
             <select
+              id="urgent-category"
+              name="urgentCategory"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="booking-input"
@@ -130,9 +171,11 @@ export default function UrgentRequestModal({
             </select>
           </label>
 
-          <label className="booking-label">
+          <label className="booking-label" htmlFor="urgent-qty-needed">
             Quantity Needed
             <input
+              id="urgent-qty-needed"
+              name="qtyNeeded"
               type="number"
               min="1"
               value={qtyNeeded}

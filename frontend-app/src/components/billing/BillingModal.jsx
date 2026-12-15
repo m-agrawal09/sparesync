@@ -93,7 +93,7 @@ export default function BillingModal({
         </p>
         <p style={{ margin: "0.2rem 0" }}>
           <strong>Current Internal Stock:</strong>{" "}
-          {typeof availableQty === "number" ? availableQty : "—"}
+          {typeof availableQty === "number" ? availableQty : "-"}
         </p>
 
         <label style={{ fontWeight: 600, fontSize: "0.9rem" }}>

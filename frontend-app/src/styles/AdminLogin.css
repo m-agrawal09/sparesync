@@ -5,18 +5,15 @@
   justify-content: center;
   align-items: center;
   padding: clamp(1rem, 4vw, 2rem);
-  background:
-    linear-gradient(rgba(246, 244, 241, 0.8), rgba(246, 244, 241, 0.8)),
-    url("Warehouse.png") no-repeat center center fixed;
-  background-size: cover;
+  background-color: var(--bg-color);
 }
 
 .admin-login-card {
   width: min(100%, 26rem);
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
   padding: clamp(1.25rem, 4vw, 2.25rem);
   border-radius: 0.75rem;
-  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.15);
   text-align: center;
 }
 

@@ -66,7 +66,7 @@ export default function SlotDetails({
       : Boolean(slot.active ?? true);
   const supplierName = slot.org_name || slot.host?.name || "Verified Supplier";
   const supplierRole = ROLE_LABELS[slot.org_role] || slot.org_role || "Supplier";
-  const supplierPhone = slot.org_phone || slot.host?.phone || "—";
+  const supplierPhone = slot.org_phone || slot.host?.phone || "-";
 
   const lat =
     slot.lat !== undefined && slot.lat !== null
@@ -299,7 +299,7 @@ export default function SlotDetails({
               />
               <Marker position={[lat, lng]} icon={customMarker}>
                 <Popup>
-                  {partTitle} — {supplierName} ({supplierRole})
+                  {partTitle} - {supplierName} ({supplierRole})
                 </Popup>
               </Marker>
             </MapContainer>
@@ -331,7 +331,7 @@ export default function SlotDetails({
               >
                 {isLineDown
                   ? "LINE DOWN ACTIVE (Click for Standard)"
-                  : "Line Down — Urgent Request"}
+                  : "Line Down - Urgent Request"}
               </button>
               <button
                 type="button"
@@ -413,13 +413,13 @@ export default function SlotDetails({
             {paymentMode === "upi" && <p>{t.paymentInstruction}</p>}
             {paymentMode === "challan" && (
               <p>
-                Challan / Pay on Pickup selected — settle upon gate pass pickup
+                Challan / Pay on Pickup selected - settle upon gate pass pickup
                 after supplier approval.
               </p>
             )}
             {paymentMode === "gateway" && (
               <p>
-                Online Gateway selected — enter your gateway transaction
+                Online Gateway selected - enter your gateway transaction
                 reference below.
               </p>
             )}

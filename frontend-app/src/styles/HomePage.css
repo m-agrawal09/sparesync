@@ -4,7 +4,7 @@
   text-align: center;
   min-height: 100dvh;
   background:
-    linear-gradient(rgba(246, 244, 241, 0.7), rgba(246, 244, 241, 0.7)),
+    linear-gradient(rgba(246, 244, 241, 0.72), rgba(246, 244, 241, 0.72)),
     url("Warehouse.png") no-repeat center center fixed;
   background-size: cover;
   display: flex;
@@ -42,6 +42,30 @@
 
 .home-btn:hover {
   background-color: var(--primary-hover);
+}
+
+.home-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.home-btn-secondary {
+  padding: 0.75rem 1.35rem;
+  font-size: clamp(0.95rem, 1.8vw, 1rem);
+  font-weight: 700;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.375rem;
+  background-color: var(--card-bg);
+  color: var(--text-dark);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.home-btn-secondary:hover {
+  background-color: var(--surface-muted);
+  border-color: var(--text-light);
 }
 
 .home-image-container {

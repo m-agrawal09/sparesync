@@ -2,10 +2,7 @@
   min-height: 100dvh;
   width: 100%;
   padding: clamp(1rem, 3vw, 2rem);
-  background:
-    linear-gradient(rgba(246, 244, 241, 0.78), rgba(246, 244, 241, 0.78)),
-    url("Warehouse.png") no-repeat center center fixed;
-  background-size: cover;
+  background-color: var(--bg-color);
 }
 
 .admin-panel .container {

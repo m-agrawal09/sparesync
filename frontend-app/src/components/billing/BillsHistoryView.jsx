@@ -6,16 +6,36 @@ const MODE_LABELS = {
   gateway: "Online Gateway",
 };
 
-export default function BillsHistoryView({ bills = [] }) {
+function formatINR(amount) {
+  const num = Number(amount ?? 0);
+  return Number.isFinite(num) ? num.toLocaleString("en-IN") : "0";
+}
+
+export default function BillsHistoryView({ bills = [], pendingCount = 0 }) {
   return (
-    <div className="bottom-section">
-      <h3 className="section-title" style={{ marginTop: 0 }}>
-        Generated Digital Bills & Challans
-      </h3>
+    <section className="bottom-section">
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "0.5rem",
+        }}
+      >
+        <h3 className="section-title">Generated Digital Bills & Challans</h3>
+        <span className="section-count-badge">{bills.length} issued</span>
+      </div>
+
       {bills.length === 0 ? (
-        <p style={{ textAlign: "center" }}>
-          No bills or challans generated yet.
-        </p>
+        <div className="bills-empty-state">
+          <strong>No bills or challans issued yet.</strong>{" "}
+          {pendingCount > 0
+            ? `Approve any of the ${pendingCount} pending hold order${
+                pendingCount === 1 ? "" : "s"
+              } above to generate a digital GST bill or pickup challan and automatically deduct inventory.`
+            : "Once a buyer submits a Request / Hold Part order, approve it above to generate a digital bill or challan."}
+        </div>
       ) : (
         <table className="info-table">
           <thead>
@@ -32,12 +52,14 @@ export default function BillsHistoryView({ bills = [] }) {
             {bills.map((bill) => (
               <tr key={bill.id}>
                 <td>
-                  {bill.part?.part_name || bill.part_id}
+                  <strong>{bill.part?.part_name || bill.part_id}</strong>
                   {bill.part?.part_number ? ` (${bill.part.part_number})` : ""}
                 </td>
                 <td>{bill.buyer?.name || bill.buyer_org_id}</td>
                 <td>{bill.qty_billed}</td>
-                <td>₹{bill.total_amount}</td>
+                <td>
+                  <strong>₹{formatINR(bill.total_amount)}</strong>
+                </td>
                 <td>{MODE_LABELS[bill.payment_mode] || bill.payment_mode}</td>
                 <td>{bill.status}</td>
               </tr>
@@ -45,6 +67,6 @@ export default function BillsHistoryView({ bills = [] }) {
           </tbody>
         </table>
       )}
-    </div>
+    </section>
   );
 }

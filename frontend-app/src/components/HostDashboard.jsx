@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import axios from "axios";
 import LocationPicker from "./LocationPicker";
 import UrgentRequestsFeed from "./search-requests/UrgentRequestsFeed";
@@ -27,6 +27,10 @@ import {
   listBillsForOrg,
   listHoldOrdersForOrg,
 } from "../services/billingService";
+import {
+  buildUniquePartImageMap,
+  resolvePartImage,
+} from "../utils/partImageResolver";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 const uploadURL = `${API_BASE_URL}/api/upload`;
@@ -41,14 +45,6 @@ const PART_CATEGORIES = [
   "Hydraulics & Seals",
   "Fasteners & Other",
 ];
-
-const CATEGORY_FALLBACK_IMAGES = {
-  Bearings: "/part-images/bearings.jpg",
-  "Proximity Sensors": "/part-images/proximity-sensors.jpg",
-  "V-Belts": "/part-images/v-belts.jpg",
-  "Solenoid Valves": "/part-images/solenoid-valves.jpg",
-  "PLC Modules": "/part-images/plc-modules.jpg",
-};
 
 const PAYMENT_MODE_LABELS = {
   upi: "UPI",
@@ -67,10 +63,16 @@ const INITIAL_PART_FORM = {
   qrCode: "",
 };
 
+function formatINR(amount) {
+  const num = Number(amount ?? 0);
+  return Number.isFinite(num) ? num.toLocaleString("en-IN") : "0";
+}
+
 export default function HostDashboard({ userName }) {
   const { language } = useLanguage();
   const t = texts[language] || texts.en;
   const csvInputRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   const [activeOrg, setActiveOrg] = useState(null);
   const [parts, setParts] = useState([]);
@@ -81,6 +83,14 @@ export default function HostDashboard({ userName }) {
   const [uploading, setUploading] = useState(false);
   const [importingCsv, setImportingCsv] = useState(false);
   const [uploadError, setUploadError] = useState("");
+
+  const [showAddDrawer, setShowAddDrawer] = useState(false);
+  const [showStoreSettings, setShowStoreSettings] = useState(false);
+  const [isDraggingImages, setIsDraggingImages] = useState(false);
+
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [inventoryFilter, setInventoryFilter] = useState("all");
+  const [openMenuPartId, setOpenMenuPartId] = useState(null);
 
   const [editingPartId, setEditingPartId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -166,12 +176,53 @@ export default function HostDashboard({ userName }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!openMenuPartId) return;
+    const closeMenus = (e) => {
+      if (!e.target.closest(".overflow-menu-wrap")) {
+        setOpenMenuPartId(null);
+      }
+    };
+    document.addEventListener("mousedown", closeMenus);
+    return () => document.removeEventListener("mousedown", closeMenus);
+  }, [openMenuPartId]);
+
+  const filteredParts = useMemo(() => {
+    const q = inventorySearch.trim().toLowerCase();
+    return parts.filter((part) => {
+      const qtyNum = Number(part.quantity || 0);
+      if (inventoryFilter === "in_stock" && qtyNum <= 0) return false;
+      if (inventoryFilter === "out_of_stock" && qtyNum > 0) return false;
+      if (!q) return true;
+      const haystack = [
+        part.part_name,
+        part.part_number,
+        part.category,
+        ...(Array.isArray(part.aliases) ? part.aliases : []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [parts, inventorySearch, inventoryFilter]);
+
+  const inStockCount = useMemo(
+    () => parts.filter((p) => Number(p.quantity || 0) > 0).length,
+    [parts]
+  );
+  const outOfStockCount = parts.length - inStockCount;
+
+  const uniquePartImages = useMemo(
+    () => buildUniquePartImageMap(filteredParts),
+    [filteredParts]
+  );
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files[0];
+  const uploadPartImageFile = async (file) => {
     if (!file) return;
     const uploadData = new FormData();
     uploadData.append("image", file);
@@ -197,6 +248,18 @@ export default function HostDashboard({ userName }) {
     }
   };
 
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    await uploadPartImageFile(file);
+  };
+
+  const handleImageDrop = async (e) => {
+    e.preventDefault();
+    setIsDraggingImages(false);
+    const file = e.dataTransfer?.files?.[0];
+    await uploadPartImageFile(file);
+  };
+
   const removeImage = async (fileId) => {
     try {
       await axios.delete(`${uploadURL}/delete/${fileId}`, {
@@ -213,7 +276,7 @@ export default function HostDashboard({ userName }) {
   };
 
   const handleQRCodeUpload = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     const uploadData = new FormData();
     uploadData.append("image", file);
@@ -279,6 +342,8 @@ export default function HostDashboard({ userName }) {
       setParts((prev) => [created, ...prev]);
       setFormData(INITIAL_PART_FORM);
       setLocation(null);
+      setShowAddDrawer(false);
+      setShowStoreSettings(false);
       showStatus(t.slotAdded, false);
     } catch (err) {
       console.error("Add spare part error:", err);
@@ -302,7 +367,9 @@ export default function HostDashboard({ userName }) {
       const inserted = await bulkImportCsv(activeOrg.id, file);
       setParts((prev) => [...inserted, ...prev]);
       showStatus(
-        `Imported ${inserted.length} spare part${inserted.length === 1 ? "" : "s"} from CSV.`,
+        `Imported ${inserted.length} spare part${
+          inserted.length === 1 ? "" : "s"
+        } from CSV.`,
         false
       );
     } catch (err) {
@@ -314,6 +381,7 @@ export default function HostDashboard({ userName }) {
   };
 
   const handleDelete = async (partId) => {
+    setOpenMenuPartId(null);
     if (!window.confirm(t.slotDeleteConfirm)) return;
     if (!activeOrg?.id) return;
 
@@ -328,6 +396,7 @@ export default function HostDashboard({ userName }) {
   };
 
   const handleEditClick = (part) => {
+    setOpenMenuPartId(null);
     setEditingPartId(part.id);
     setEditForm({
       part_name: part.part_name || "",
@@ -377,6 +446,7 @@ export default function HostDashboard({ userName }) {
   };
 
   const openStockModal = (part) => {
+    setOpenMenuPartId(null);
     setStockModalPart(part);
     setStockDelta("1");
   };
@@ -414,393 +484,670 @@ export default function HostDashboard({ userName }) {
 
   return (
     <div className="host-dashboard">
-      <h2>{t.hostDashboard}</h2>
-      <p>
-        {t.welcome}, {userName}
-        {activeOrg?.name ? ` (${activeOrg.name} — ${activeOrg.industrial_zone})` : ""}
-      </p>
+      <div className="supplier-shell">
+        {/* 1. Action-First Supplier Header Bar */}
+        <header className="supplier-header-bar">
+          <div className="supplier-title-group">
+            <h2>{t.hostDashboard}</h2>
+            <p className="supplier-subtitle">
+              <span>
+                {t.welcome}, {userName}
+              </span>
+              {activeOrg?.name && (
+                <span className="supplier-org-pill">
+                  {activeOrg.name} - {activeOrg.industrial_zone}
+                </span>
+              )}
+            </p>
+          </div>
 
-      {/* Add Spare Part Form */}
-      <h3 className="section-title">{t.addSlot}</h3>
-      <form onSubmit={handleAddPart} className="slot-form">
-        <input
-          type="text"
-          name="part_name"
-          value={formData.part_name}
-          onChange={handleChange}
-          placeholder="Part Name (e.g., SKF Deep Groove Ball Bearing 6205-2RS)"
-          required
-          className="form-input"
-        />
-        <input
-          type="text"
-          name="part_number"
-          value={formData.part_number}
-          onChange={handleChange}
-          placeholder="Part / Model Number (e.g., SKF-6205-2RS1)"
-          required
-          className="form-input"
-        />
-        <select
-          name="category"
-          value={formData.category}
-          onChange={handleChange}
-          aria-label="Part Category"
-          className="form-input"
-        >
-          {PART_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          name="aliases"
-          value={formData.aliases}
-          onChange={handleChange}
-          placeholder="Aliases (comma-separated, e.g., 6205 bearing, sealed bearing)"
-          className="form-input"
-        />
-        <input
-          type="number"
-          name="quantity"
-          min="0"
-          value={formData.quantity}
-          onChange={handleChange}
-          placeholder="Internal Stock Quantity (Private)"
-          required
-          className="form-input"
-        />
-        <input
-          type="number"
-          name="unit_price"
-          min="0"
-          step="0.01"
-          value={formData.unit_price}
-          onChange={handleChange}
-          placeholder="Unit Price (₹)"
-          required
-          className="form-input"
-        />
+          <div className="supplier-header-actions">
+            <input
+              ref={csvInputRef}
+              id="supplier-csv-input"
+              name="supplierCsv"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleCsvImport}
+              style={{ display: "none" }}
+              aria-label="Import Spare Parts CSV"
+            />
+            <button
+              type="button"
+              className="btn-supplier-primary"
+              onClick={() => setShowAddDrawer(true)}
+            >
+              + Add Spare Part
+            </button>
+            <button
+              type="button"
+              className="btn-supplier-outline"
+              disabled={importingCsv}
+              onClick={() => csvInputRef.current?.click()}
+            >
+              {importingCsv ? "Importing CSV..." : "Import CSV"}
+            </button>
+          </div>
+        </header>
 
-        <label>{t.selectLocation}</label>
-        <LocationPicker onLocationChange={setLocation} />
-        {location?.coordinates && (
-          <p>
-            Store Coordinates: {location.coordinates[1].toFixed(4)},{" "}
-            {location.coordinates[0].toFixed(4)}
+        {message && (
+          <p className={isErrorMessage ? t.errorTextClass : t.successTextClass}>
+            {message}
           </p>
         )}
 
-        {/* Upload Section */}
-        <div className="upload-section">
-          <label className="form-label upload-label">{t.uploadImages}</label>
-          <input type="file" accept="image/*" onChange={handleFileChange} />
-          <div className="uploaded-images">
-            {(formData.images || []).map((fileId, idx) => (
-              <div key={idx} className="uploaded-image-container">
-                <img
-                  src={`${API_BASE_URL}/api/upload/${fileId}`}
-                  alt={`uploaded ${idx}`}
-                  className="uploaded-image"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeImage(fileId)}
-                  className="remove-image-btn"
-                >
-                  X
-                </button>
-              </div>
-            ))}
+        {/* 2. Live Incoming Urgent / Line Down Requests */}
+        <UrgentRequestsFeed activeOrg={activeOrg} />
+
+        {/* 3. Pending Hold Orders (2-Column Operational Grid) */}
+        <section>
+          <div
+            className="supplier-section-header"
+            style={{ marginBottom: "1rem" }}
+          >
+            <h3 className="section-title">Pending Hold Orders (Bill & Challan)</h3>
+            <span className="section-count-badge">
+              {holdOrders.length} pending
+            </span>
           </div>
-        </div>
 
-        <div className="upload-section">
-          <label className="form-label upload-label">{t.uploadQRCode}</label>
-          <input type="file" accept="image/*" onChange={handleQRCodeUpload} />
-          {formData.qrCode && (
-            <div className="uploaded-qrcode">
-              <img
-                src={`${API_BASE_URL}/api/upload/${formData.qrCode}`}
-                alt="QR Code"
-                className="qr-preview"
-              />
-              <button
-                type="button"
-                onClick={() => setFormData({ ...formData, qrCode: "" })}
-              >
-                Remove
-              </button>
-            </div>
-          )}
-        </div>
+          {holdOrders.length === 0 ? (
+            <p className="hold-empty-card">
+              No pending hold orders awaiting approval right now.
+            </p>
+          ) : (
+            <ul className="hold-orders-grid">
+              {holdOrders.map((order) => {
+                const isLineDownOrder = order.urgency === "line_down";
+                const partNum = order.part_number || order.part?.part_number;
+                const unitPrice = Number(
+                  order.unit_price ?? order.part?.unit_price ?? 0
+                );
+                const qty = Number(order.qty_needed || 1);
+                const estTotal = Math.round(unitPrice * qty * 100) / 100;
+                const paymentLabel =
+                  PAYMENT_MODE_LABELS[order.payment_mode] ||
+                  order.payment_mode ||
+                  "UPI";
 
-        {uploading && <p>{t.uploadingFile}</p>}
-        {uploadError && <p className={t.errorTextClass}>{uploadError}</p>}
-
-        <input
-          ref={csvInputRef}
-          type="file"
-          accept=".csv,text/csv"
-          onChange={handleCsvImport}
-          style={{ display: "none" }}
-          aria-label="Import Spare Parts CSV"
-        />
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-          <button
-            type="submit"
-            className="submit-btn"
-            style={{ flex: "1 1 12rem" }}
-          >
-            {t.addSlotBtn}
-          </button>
-          <button
-            type="button"
-            className="submit-btn"
-            style={{ flex: "1 1 12rem" }}
-            disabled={importingCsv}
-            onClick={() => csvInputRef.current?.click()}
-          >
-            {importingCsv ? "Importing CSV..." : "Import CSV"}
-          </button>
-        </div>
-      </form>
-
-      {message && (
-        <p className={isErrorMessage ? t.errorTextClass : t.successTextClass}>
-          {message}
-        </p>
-      )}
-
-      {/* Live Incoming Urgent / Line Down Requests in Same Industrial Zone */}
-      <UrgentRequestsFeed activeOrg={activeOrg} />
-
-      {/* Pending Part Hold Orders Awaiting Approval & Bill / Challan Generation */}
-      <h3 className="section-title">Pending Hold Orders (Bill & Challan)</h3>
-      {holdOrders.length === 0 ? (
-        <p className="hold-empty-card">
-          No pending hold orders awaiting approval.
-        </p>
-      ) : (
-        <ul className="hold-orders-grid">
-          {holdOrders.map((order) => {
-            const isLineDownOrder = order.urgency === "line_down";
-            const partNum = order.part_number || order.part?.part_number;
-            const unitPrice = Number(
-              order.unit_price ?? order.part?.unit_price ?? 0
-            );
-            const qty = Number(order.qty_needed || 1);
-            const estTotal = Math.round(unitPrice * qty * 100) / 100;
-            const paymentLabel =
-              PAYMENT_MODE_LABELS[order.payment_mode] ||
-              order.payment_mode ||
-              "UPI";
-
-            return (
-              <li
-                key={order.id}
-                className={`hold-order-card ${
-                  isLineDownOrder ? "line-down" : "standard"
-                }`}
-              >
-                <div className="hold-order-header">
-                  <span
-                    className={`hold-urgency-pill ${
+                return (
+                  <li
+                    key={order.id}
+                    className={`hold-order-card ${
                       isLineDownOrder ? "line-down" : "standard"
                     }`}
                   >
-                    {isLineDownOrder ? "Line Down" : "Standard Hold"}
-                  </span>
-                  <span className="hold-payment-pill">{paymentLabel}</span>
-                </div>
+                    <div className="hold-order-header">
+                      <span
+                        className={`hold-urgency-pill ${
+                          isLineDownOrder ? "line-down" : "standard"
+                        }`}
+                      >
+                        {isLineDownOrder ? "Line Down" : "Standard Hold"}
+                      </span>
+                      <span className="hold-payment-pill">{paymentLabel}</span>
+                    </div>
 
-                <h4 className="hold-order-title">
-                  {order.part_name || order.part?.part_name}
-                </h4>
+                    <h4 className="hold-order-title">
+                      {order.part_name || order.part?.part_name}
+                    </h4>
 
-                {partNum && (
-                  <span className="inventory-sku-chip">Part # {partNum}</span>
-                )}
+                    {partNum && (
+                      <span className="inventory-sku-chip">
+                        Part #: {partNum}
+                      </span>
+                    )}
 
-                <div className="hold-order-buyer">
-                  <span>
-                    Buyer: {order.buyer?.name || order.buyer_org_id}
-                  </span>
-                  {order.buyer?.industrial_zone && (
-                    <span className="hold-order-zone">
-                      {" "}
-                      • {order.buyer.industrial_zone}
-                    </span>
-                  )}
-                </div>
+                    <div className="hold-order-buyer">
+                      <span>
+                        Buyer: {order.buyer?.name || order.buyer_org_id}
+                      </span>
+                      {order.buyer?.industrial_zone && (
+                        <span className="hold-order-zone">
+                          {" "}
+                          • {order.buyer.industrial_zone}
+                        </span>
+                      )}
+                    </div>
 
-                <div className="hold-order-metrics">
-                  <div className="inventory-metric-cell">
-                    <span className="inventory-metric-label">Qty Needed</span>
-                    <span className="inventory-metric-value">
-                      {qty} unit{qty === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  <div className="inventory-metric-cell">
-                    <span className="inventory-metric-label">Est. Total</span>
-                    <span className="inventory-metric-value price">
-                      ₹{estTotal}
-                    </span>
-                  </div>
-                </div>
+                    <div className="hold-order-metrics">
+                      <div className="inventory-metric-cell">
+                        <span className="inventory-metric-label">Qty Needed</span>
+                        <span className="inventory-metric-value">
+                          {qty} unit{qty === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div className="inventory-metric-cell">
+                        <span className="inventory-metric-label">Est. Total</span>
+                        <span className="inventory-metric-value price">
+                          ₹{formatINR(estTotal)}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="hold-order-footer">
-                  <button
-                    type="button"
-                    className="submit-btn"
-                    onClick={() => setBillingOrder(order)}
+                    <div className="hold-order-footer">
+                      <button
+                        type="button"
+                        className="submit-btn"
+                        onClick={() => setBillingOrder(order)}
+                      >
+                        Approve & Generate Bill / Challan
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* 4. Your Spare Parts Inventory (Search + Filter Chips + 3-Col Grid + Overflow Menu) */}
+        <section>
+          <div
+            className="supplier-section-header"
+            style={{ marginBottom: "1rem" }}
+          >
+            <h3 className="section-title">{t.yourParkingSlots}</h3>
+            <span className="section-count-badge">
+              {filteredParts.length} of {parts.length} parts
+            </span>
+          </div>
+
+          <div
+            className="inventory-toolbar"
+            style={{ marginBottom: "1rem" }}
+          >
+            <input
+              id="supplier-inventory-search"
+              name="inventorySearch"
+              type="search"
+              value={inventorySearch}
+              onChange={(e) => setInventorySearch(e.target.value)}
+              placeholder="Search your inventory by part name, SKU, category, or alias..."
+              aria-label="Search inventory"
+              className="inventory-search-input"
+            />
+            <div className="inventory-filter-chips">
+              <button
+                type="button"
+                className={`inv-filter-chip ${
+                  inventoryFilter === "all" ? "active" : ""
+                }`}
+                onClick={() => setInventoryFilter("all")}
+              >
+                All ({parts.length})
+              </button>
+              <button
+                type="button"
+                className={`inv-filter-chip ${
+                  inventoryFilter === "in_stock" ? "active" : ""
+                }`}
+                onClick={() => setInventoryFilter("in_stock")}
+              >
+                In Stock ({inStockCount})
+              </button>
+              <button
+                type="button"
+                className={`inv-filter-chip ${
+                  inventoryFilter === "out_of_stock" ? "active" : ""
+                }`}
+                onClick={() => setInventoryFilter("out_of_stock")}
+              >
+                Out of Stock ({outOfStockCount})
+              </button>
+            </div>
+          </div>
+
+          {filteredParts.length === 0 ? (
+            <p className="hold-empty-card">{t.noSlots}</p>
+          ) : (
+            <ul className="slot-list">
+              {filteredParts.map((part, index) => {
+                const qtyNum = Number(part.quantity || 0);
+                const stockTone =
+                  qtyNum <= 0 ? "empty" : qtyNum <= 5 ? "low" : "healthy";
+                const stockLabel =
+                  qtyNum <= 0
+                    ? "Out of Stock"
+                    : qtyNum <= 5
+                    ? "Low Stock"
+                    : "In Stock";
+                const cardImage =
+                  uniquePartImages.get(part.id || part._id || `idx-${index}`) ||
+                  resolvePartImage(part);
+
+                return (
+                  <li
+                    key={part.id}
+                    className={`slot-item inventory-card ${
+                      qtyNum <= 0 ? "is-empty" : ""
+                    }`}
                   >
-                    Approve & Generate Bill / Challan
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    <div className="inventory-card-media">
+                      {cardImage ? (
+                        <img
+                          src={cardImage}
+                          alt={part.part_name}
+                          className="inventory-card-image"
+                          onError={(e) => {
+                            e.target.style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <span className="slot-placeholder">
+                          {part.category || "Industrial Spare Part"}
+                        </span>
+                      )}
+                      <span className={`inventory-stock-badge ${stockTone}`}>
+                        {stockLabel}
+                      </span>
+                    </div>
 
-      {/* Private Organization Inventory List (shows exact internal quantity ONLY to owning factory/dealer) */}
-      <h3 className="section-title">{t.yourParkingSlots}</h3>
-      {parts.length === 0 ? (
-        <p>{t.noSlots}</p>
-      ) : (
-        <ul className="slot-list">
-          {parts.map((part) => {
-            const qtyNum = Number(part.quantity || 0);
-            const stockTone =
-              qtyNum <= 0 ? "empty" : qtyNum <= 5 ? "low" : "healthy";
-            const stockLabel =
-              qtyNum <= 0
-                ? "Out of Stock"
-                : qtyNum <= 5
-                ? "Low Stock"
-                : "In Stock";
-            const cardImage =
-              part.image_url || CATEGORY_FALLBACK_IMAGES[part.category];
+                    <div className="inventory-card-body">
+                      <h4 className="inventory-card-title">{part.part_name}</h4>
+                      <div className="inventory-sku-row">
+                        <span className="inventory-sku-chip">
+                          Part #: {part.part_number}
+                        </span>
+                        <span>•</span>
+                        <span>{part.category || "Spare Part"}</span>
+                      </div>
 
-            return (
-              <li key={part.id} className="slot-item inventory-card">
-                <div className="inventory-card-media">
-                  {cardImage ? (
+                      {Array.isArray(part.aliases) &&
+                        part.aliases.length > 0 && (
+                          <p className="inventory-aliases-text">
+                            Aliases: {part.aliases.join(", ")}
+                          </p>
+                        )}
+
+                      <div className="inventory-metrics-grid">
+                        <div className="inventory-metric-cell">
+                          <span className="inventory-metric-label">
+                            Internal Stock
+                          </span>
+                          <span
+                            className={`inventory-metric-value ${stockTone}`}
+                          >
+                            {qtyNum} units
+                          </span>
+                        </div>
+                        <div className="inventory-metric-cell">
+                          <span className="inventory-metric-label">
+                            Unit Price
+                          </span>
+                          <span className="inventory-metric-value price">
+                            ₹{formatINR(part.unit_price)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="inventory-card-actions">
+                        <button
+                          type="button"
+                          onClick={() => openStockModal(part)}
+                          className="stock-log-btn"
+                        >
+                          + Add Stock
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(part)}
+                          className="inv-ghost-btn"
+                        >
+                          {t.editBtn}
+                        </button>
+                        <div className="overflow-menu-wrap">
+                          <button
+                            type="button"
+                            className="overflow-trigger-btn"
+                            aria-label={`More actions for ${part.part_name}`}
+                            aria-expanded={openMenuPartId === part.id}
+                            onClick={() =>
+                              setOpenMenuPartId((prev) =>
+                                prev === part.id ? null : part.id
+                              )
+                            }
+                          >
+                            •••
+                          </button>
+                          {openMenuPartId === part.id && (
+                            <div className="overflow-menu-popover">
+                              <button
+                                type="button"
+                                className="overflow-delete-btn"
+                                onClick={() => handleDelete(part.id)}
+                              >
+                                {t.deleteBtn}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* 5. Generated Digital Bills & Challans */}
+        <BillsHistoryView bills={bills} pendingCount={holdOrders.length} />
+      </div>
+
+      {/* Add Spare Part 2-Column Modal / Drawer */}
+      {showAddDrawer && (
+        <div
+          className="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add Spare Part"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddDrawer(false);
+          }}
+        >
+          <form onSubmit={handleAddPart} className="edit-form add-part-drawer">
+            <div className="drawer-header-row">
+              <h4>{t.addSlot}</h4>
+              <button
+                type="button"
+                className="drawer-close-btn"
+                aria-label="Close modal"
+                onClick={() => setShowAddDrawer(false)}
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="drawer-form-grid">
+              <label className="drawer-field-label" htmlFor="add-part-name">
+                Part Name
+                <input
+                  id="add-part-name"
+                  type="text"
+                  name="part_name"
+                  value={formData.part_name}
+                  onChange={handleChange}
+                  placeholder="e.g., SKF Deep Groove Bearing 6205-2RS"
+                  required
+                  className="form-input"
+                />
+              </label>
+
+              <label className="drawer-field-label" htmlFor="add-part-number">
+                Part / Model Number
+                <input
+                  id="add-part-number"
+                  type="text"
+                  name="part_number"
+                  value={formData.part_number}
+                  onChange={handleChange}
+                  placeholder="e.g., SKF-6205-2RS1"
+                  required
+                  className="form-input"
+                />
+              </label>
+
+              <label className="drawer-field-label" htmlFor="add-part-category">
+                Category
+                <select
+                  id="add-part-category"
+                  name="category"
+                  value={formData.category}
+                  onChange={handleChange}
+                  className="form-input"
+                >
+                  {PART_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="drawer-field-label" htmlFor="add-part-aliases">
+                Aliases (comma-separated)
+                <input
+                  id="add-part-aliases"
+                  type="text"
+                  name="aliases"
+                  value={formData.aliases}
+                  onChange={handleChange}
+                  placeholder="e.g., 6205 bearing, sealed bearing"
+                  className="form-input"
+                />
+              </label>
+
+              <label className="drawer-field-label" htmlFor="add-part-qty">
+                Internal Stock Quantity
+                <input
+                  id="add-part-qty"
+                  type="number"
+                  name="quantity"
+                  min="0"
+                  value={formData.quantity}
+                  onChange={handleChange}
+                  placeholder="e.g., 25"
+                  required
+                  className="form-input"
+                />
+              </label>
+
+              <label className="drawer-field-label" htmlFor="add-part-price">
+                Unit Price (₹)
+                <input
+                  id="add-part-price"
+                  type="number"
+                  name="unit_price"
+                  min="0"
+                  step="0.01"
+                  value={formData.unit_price}
+                  onChange={handleChange}
+                  placeholder="e.g., 460"
+                  required
+                  className="form-input"
+                />
+              </label>
+            </div>
+
+            {/* Store-Level Defaults Badge + Collapsible Override */}
+            <div className="store-defaults-banner">
+              <span>
+                <strong>Store Defaults:</strong> Location:{" "}
+                {activeOrg?.industrial_zone || "Hingna MIDC"} • Default UPI QR{" "}
+                {formData.qrCode ? "updated" : "linked"}
+                {location?.coordinates
+                  ? ` (${location.coordinates[1].toFixed(
+                      4
+                    )}, ${location.coordinates[0].toFixed(4)})`
+                  : ""}
+              </span>
+              <button
+                type="button"
+                className="store-settings-toggle"
+                onClick={() => setShowStoreSettings((prev) => !prev)}
+              >
+                {showStoreSettings
+                  ? "Hide Store Settings"
+                  : "Change in Store Settings"}
+              </button>
+            </div>
+
+            {showStoreSettings && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.65rem",
+                }}
+              >
+                <span className="drawer-field-label">{t.selectLocation}</span>
+                <LocationPicker onLocationChange={setLocation} />
+                <label className="drawer-field-label" htmlFor="store-qr-input">
+                  {t.uploadQRCode}
+                  <input
+                    id="store-qr-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleQRCodeUpload}
+                  />
+                </label>
+                {formData.qrCode && (
+                  <div className="uploaded-qrcode">
                     <img
-                      src={cardImage}
-                      alt={part.part_name}
-                      className="inventory-card-image"
-                      onError={(e) => {
-                        e.target.style.display = "none";
-                      }}
+                      src={`${API_BASE_URL}/api/upload/${formData.qrCode}`}
+                      alt="QR Code"
+                      className="qr-preview"
                     />
-                  ) : (
-                    <span className="slot-placeholder">
-                      {part.category || "Industrial Spare Part"}
-                    </span>
-                  )}
-                  <div className="inventory-card-overlay">
-                    <span className="inventory-category-badge">
-                      {part.category || "Spare Part"}
-                    </span>
-                    <span className={`inventory-stock-badge ${stockTone}`}>
-                      {stockLabel}
-                    </span>
+                    <button
+                      type="button"
+                      className="inv-ghost-btn"
+                      onClick={() => setFormData({ ...formData, qrCode: "" })}
+                    >
+                      Remove QR
+                    </button>
                   </div>
-                </div>
+                )}
+              </div>
+            )}
 
-                <div className="inventory-card-body">
-                  <h4 className="inventory-card-title">{part.part_name}</h4>
-                  <span className="inventory-sku-chip">
-                    Part # {part.part_number}
-                  </span>
+            {/* Drag-and-Drop Part Image Dropzone */}
+            <div>
+              <span
+                className="drawer-field-label"
+                style={{ marginBottom: "0.3rem" }}
+              >
+                {t.uploadImages}
+              </span>
+              <div
+                role="button"
+                tabIndex={0}
+                className={`image-dropzone ${
+                  isDraggingImages ? "dragging" : ""
+                }`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingImages(true);
+                }}
+                onDragLeave={() => setIsDraggingImages(false)}
+                onDrop={handleImageDrop}
+                onClick={() => imageInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    imageInputRef.current?.click();
+                  }
+                }}
+              >
+                <strong>Drag & drop part image here</strong>
+                <span>or click to browse image files</span>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  style={{ display: "none" }}
+                />
+              </div>
 
-                  {Array.isArray(part.aliases) && part.aliases.length > 0 && (
-                    <p className="inventory-aliases-text">
-                      <strong>Aliases:</strong> {part.aliases.join(", ")}
-                    </p>
-                  )}
-
-                  <div className="inventory-metrics-grid">
-                    <div className="inventory-metric-cell">
-                      <span className="inventory-metric-label">
-                        Internal Stock
-                      </span>
-                      <span className={`inventory-metric-value ${stockTone}`}>
-                        {qtyNum} units
-                      </span>
+              {formData.images.length > 0 && (
+                <div className="uploaded-images">
+                  {formData.images.map((fileId, idx) => (
+                    <div key={idx} className="uploaded-image-container">
+                      <img
+                        src={`${API_BASE_URL}/api/upload/${fileId}`}
+                        alt={`uploaded ${idx}`}
+                        className="uploaded-image"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(fileId)}
+                        className="remove-image-btn"
+                      >
+                        X
+                      </button>
                     </div>
-                    <div className="inventory-metric-cell">
-                      <span className="inventory-metric-label">
-                        Unit Price
-                      </span>
-                      <span className="inventory-metric-value price">
-                        ₹{part.unit_price}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="inventory-card-actions">
-                    <button
-                      type="button"
-                      onClick={() => openStockModal(part)}
-                      className="stock-log-btn"
-                    >
-                      + Add Stock
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleEditClick(part)}
-                      className="edit-btn"
-                    >
-                      {t.editBtn}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(part.id)}
-                      className="delete-btn"
-                    >
-                      {t.deleteBtn}
-                    </button>
-                  </div>
+                  ))}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
+              )}
+            </div>
+
+            {uploading && <p>{t.uploadingFile}</p>}
+            {uploadError && <p className={t.errorTextClass}>{uploadError}</p>}
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem" }}>
+              <button
+                type="submit"
+                className="btn-supplier-primary"
+                style={{ flex: "1 1 10rem" }}
+              >
+                {t.addSlotBtn}
+              </button>
+              <button
+                type="button"
+                className="btn-supplier-outline"
+                style={{ flex: "0 1 7rem" }}
+                onClick={() => setShowAddDrawer(false)}
+              >
+                {t.cancelBtn}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Incoming Stock Quick-Log Modal */}
       {stockModalPart && (
-        <div className="modal">
+        <div
+          className="modal"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setStockModalPart(null);
+          }}
+        >
           <form onSubmit={handleQuickAddStock} className="edit-form">
-            <h4>Quick-Log Incoming Stock</h4>
-            <p>
-              <strong>{stockModalPart.part_name}</strong> ({stockModalPart.part_number})
+            <div className="drawer-header-row">
+              <h4>Quick-Log Incoming Stock</h4>
+              <button
+                type="button"
+                className="drawer-close-btn"
+                aria-label="Close modal"
+                onClick={() => setStockModalPart(null)}
+              >
+                &times;
+              </button>
+            </div>
+            <p style={{ margin: 0 }}>
+              <strong>{stockModalPart.part_name}</strong> (
+              {stockModalPart.part_number})
             </p>
-            <p>Current Internal Stock: {stockModalPart.quantity}</p>
-            <input
-              type="number"
-              min="1"
-              value={stockDelta}
-              onChange={(e) => setStockDelta(e.target.value)}
-              placeholder="Quantity Received"
-              required
-              autoFocus
-              className="form-input"
-            />
+            <p style={{ margin: 0, color: "var(--text-light)" }}>
+              Current Internal Stock: <strong>{stockModalPart.quantity}</strong>
+            </p>
+            <label className="drawer-field-label" htmlFor="quick-stock-delta">
+              Quantity Received
+              <input
+                id="quick-stock-delta"
+                type="number"
+                min="1"
+                value={stockDelta}
+                onChange={(e) => setStockDelta(e.target.value)}
+                required
+                autoFocus
+                className="form-input"
+              />
+            </label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              <button type="submit" className="submit-btn">
+              <button
+                type="submit"
+                className="btn-supplier-primary"
+                style={{ flex: "1 1 8rem" }}
+              >
                 + Add Stock
               </button>
               <button
                 type="button"
-                className="delete-btn"
-                style={{ width: "100%" }}
+                className="btn-supplier-outline"
                 onClick={() => setStockModalPart(null)}
               >
                 {t.cancelBtn}
@@ -810,77 +1157,112 @@ export default function HostDashboard({ userName }) {
         </div>
       )}
 
-      {/* Edit Spare Part Modal */}
+      {/* Edit Spare Part Modal (2-Column Grid) */}
       {editingPartId && (
-        <div className="modal">
-          <form onSubmit={handleEditSubmit} className="edit-form">
-            <h4>{t.editSlotTitle}</h4>
-            <input
-              name="part_name"
-              value={editForm.part_name}
-              onChange={handleEditChange}
-              placeholder="Part Name"
-              required
-              className="form-input"
-            />
-            <input
-              name="part_number"
-              value={editForm.part_number}
-              onChange={handleEditChange}
-              placeholder="Part Number"
-              required
-              className="form-input"
-            />
-            <select
-              name="category"
-              value={editForm.category}
-              onChange={handleEditChange}
-              aria-label="Edit Part Category"
-              className="form-input"
-            >
-              {PART_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-            <input
-              name="aliases"
-              value={editForm.aliases}
-              onChange={handleEditChange}
-              placeholder="Aliases (comma-separated)"
-              className="form-input"
-            />
-            <input
-              name="quantity"
-              type="number"
-              min="0"
-              value={editForm.quantity}
-              onChange={handleEditChange}
-              placeholder="Internal Stock Quantity"
-              required
-              className="form-input"
-            />
-            <input
-              name="unit_price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={editForm.unit_price}
-              onChange={handleEditChange}
-              placeholder="Unit Price (₹)"
-              required
-              className="form-input"
-            />
+        <div
+          className="modal"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingPartId(null);
+          }}
+        >
+          <form onSubmit={handleEditSubmit} className="edit-form add-part-drawer">
+            <div className="drawer-header-row">
+              <h4>{t.editSlotTitle}</h4>
+              <button
+                type="button"
+                className="drawer-close-btn"
+                aria-label="Close modal"
+                onClick={() => setEditingPartId(null)}
+              >
+                &times;
+              </button>
+            </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              <button type="submit" className="submit-btn">
+            <div className="drawer-form-grid">
+              <label className="drawer-field-label">
+                Part Name
+                <input
+                  name="part_name"
+                  value={editForm.part_name}
+                  onChange={handleEditChange}
+                  required
+                  className="form-input"
+                />
+              </label>
+              <label className="drawer-field-label">
+                Part / Model Number
+                <input
+                  name="part_number"
+                  value={editForm.part_number}
+                  onChange={handleEditChange}
+                  required
+                  className="form-input"
+                />
+              </label>
+              <label className="drawer-field-label">
+                Category
+                <select
+                  name="category"
+                  value={editForm.category}
+                  onChange={handleEditChange}
+                  className="form-input"
+                >
+                  {PART_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="drawer-field-label">
+                Aliases (comma-separated)
+                <input
+                  name="aliases"
+                  value={editForm.aliases}
+                  onChange={handleEditChange}
+                  className="form-input"
+                />
+              </label>
+              <label className="drawer-field-label">
+                Internal Stock Quantity
+                <input
+                  name="quantity"
+                  type="number"
+                  min="0"
+                  value={editForm.quantity}
+                  onChange={handleEditChange}
+                  required
+                  className="form-input"
+                />
+              </label>
+              <label className="drawer-field-label">
+                Unit Price (₹)
+                <input
+                  name="unit_price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editForm.unit_price}
+                  onChange={handleEditChange}
+                  required
+                  className="form-input"
+                />
+              </label>
+            </div>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem" }}>
+              <button
+                type="submit"
+                className="btn-supplier-primary"
+                style={{ flex: "1 1 8rem" }}
+              >
                 {t.saveBtn}
               </button>
               <button
                 type="button"
-                className="delete-btn"
-                style={{ width: "100%" }}
+                className="btn-supplier-outline"
                 onClick={() => setEditingPartId(null)}
               >
                 {t.cancelBtn}
@@ -889,7 +1271,6 @@ export default function HostDashboard({ userName }) {
           </form>
         </div>
       )}
-      <BillsHistoryView bills={bills} />
 
       {/* Approve & Generate Bill / Challan Modal */}
       {billingOrder && (
@@ -928,6 +1309,7 @@ export default function HostDashboard({ userName }) {
           }}
         />
       )}
+
       <ChatWidget />
     </div>
   );

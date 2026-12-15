@@ -1,530 +1,194 @@
 .host-dashboard {
   min-height: 100dvh;
   width: 100%;
-  padding: clamp(1rem, 3.5vw, 2.5rem) clamp(1rem, 5vw, 4rem);
-  background:
-    linear-gradient(rgba(246, 244, 241, 0.76), rgba(246, 244, 241, 0.76)),
-    url("Warehouse.png") no-repeat center center fixed;
-  background-size: cover;
-}
-
-.host-dashboard > h2 {
-  font-size: clamp(1.35rem, 3.5vw, 2rem);
-  color: var(--primary-color);
-  margin: 0 0 0.4rem;
-  text-align: center;
-}
-
-.host-dashboard > p {
-  text-align: center;
+  background-color: var(--bg-color);
   color: var(--text-dark);
-  margin: 0 auto 1.25rem;
-  max-width: 48rem;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 4vw, 2.5rem) 5.5rem;
+}
+
+.supplier-shell {
+  width: min(100%, 72rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* 1. Action-First Supplier Header Bar */
+.supplier-header-bar {
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.75rem;
+  padding: clamp(1.125rem, 2.5vw, 1.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.supplier-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  text-align: left;
+  min-width: 0;
+}
+
+.supplier-title-group h2 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.5vw, 1.7rem);
+  font-weight: 700;
+  color: var(--text-dark);
+  line-height: 1.25;
+}
+
+.supplier-subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-light);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.supplier-org-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999rem;
+  background-color: var(--surface-muted);
+  border: 0.0625rem solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.supplier-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.btn-supplier-primary {
+  height: 2.5rem;
+  padding: 0 1.15rem;
+  border: 0.0625rem solid var(--primary-color);
+  border-radius: 0.5rem;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-supplier-primary:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.btn-supplier-outline {
+  height: 2.5rem;
+  padding: 0 1.05rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.5rem;
+  background-color: var(--card-bg);
+  color: var(--text-dark);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-supplier-outline:hover:not(:disabled) {
+  background-color: var(--surface-muted);
+  border-color: var(--text-light);
+}
+
+.btn-supplier-outline:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Override UrgentFeed margin inside supplier-shell so gap: 1.5rem stays uniform */
+.supplier-shell .urgent-feed-section {
+  margin: 0;
+}
+
+/* Section Headers */
+.supplier-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.625rem;
+  padding: 0.9rem 1.25rem;
 }
 
 .host-dashboard .section-title {
-  font-size: clamp(1.1rem, 2.4vw, 1.35rem);
-  font-weight: 700;
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.95);
-  padding: 0.85rem 1.25rem;
-  border-radius: 0.625rem;
-  border: 0.0625rem solid #e2e8f0;
-  border-left: 0.3rem solid var(--primary-color);
-  margin: 1.5rem auto 1rem;
-  text-align: left;
-  width: min(100%, 64rem);
-  box-shadow: 0 0.125rem 0.5rem rgba(15, 23, 42, 0.06);
-}
-
-.slot-form {
-  background: rgba(255, 255, 255, 0.96);
-  border: 0.0625rem solid #e2e8f0;
-  border-radius: 0.875rem;
-  padding: clamp(1.125rem, 3vw, 1.75rem);
-  width: min(100%, 52rem);
-  margin: 0 auto 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  box-shadow: 0 0.25rem 0.9rem rgba(15, 23, 42, 0.08);
-}
-
-.form-input {
-  width: 100%;
-  padding: 0.65rem 0.85rem;
-  border: 0.0625rem solid #cbd5e1;
-  border-radius: 0.5rem;
-  background: #f8fafc;
-  color: var(--text-dark);
-  font-size: 0.9375rem;
-}
-
-.form-input:focus {
-  outline: none;
-  border-color: var(--primary-color);
-  background: #ffffff;
-}
-
-.upload-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  background: #f8fafc;
-  padding: 0.875rem;
-  border: 0.0625rem dashed #cbd5e1;
-  border-radius: 0.5rem;
-}
-
-.upload-label {
-  font-weight: 600;
-  color: var(--text-dark);
-  font-size: 0.9375rem;
-}
-
-.uploaded-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  width: 100%;
-  margin-top: 0.5rem;
-}
-
-.uploaded-image-container {
-  position: relative;
-  width: 6.25rem;
-  height: 6.25rem;
-  border-radius: 0.375rem;
-  overflow: hidden;
-  border: 0.0625rem solid var(--border-color);
-}
-
-.uploaded-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.remove-image-btn {
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  background: rgba(220, 53, 69, 0.9);
-  color: white;
+  margin: 0;
+  padding: 0;
+  width: auto;
+  background: transparent;
   border: none;
-  border-radius: 50%;
-  width: 1.5rem;
-  height: 1.5rem;
+  box-shadow: none;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  text-align: left;
+}
+
+.section-count-badge {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 0.8rem;
-  font-weight: bold;
-}
-
-.uploaded-qrcode {
-  margin-top: 0.5rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.qr-preview {
-  width: 7.5rem;
-  height: 7.5rem;
-  object-fit: contain;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999rem;
+  background-color: var(--surface-muted);
   border: 0.0625rem solid var(--border-color);
-  border-radius: 0.375rem;
-  background: white;
-  padding: 0.25rem;
-}
-
-.submit-btn {
-  padding: 0.75rem 1.25rem;
-  background-color: var(--primary-color);
-  color: white;
-  border: none;
-  border-radius: 0.5rem;
-  font-size: 0.95rem;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
   font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.25s ease, transform 0.15s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. Pending Hold Orders (2-Column Operational Grid) */
+.hold-orders-grid {
   width: 100%;
-}
-
-.submit-btn:hover {
-  background-color: var(--primary-hover);
-}
-
-.host-dashboard .slot-list {
-  width: min(100%, 64rem);
   list-style: none;
   padding: 0;
-  margin: 0 auto 2rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1.25rem;
-}
-
-.host-dashboard .slot-item {
-  background: rgba(255, 255, 255, 0.98);
-  border: 0.0625rem solid #e2e8f0;
-  border-radius: 0.875rem;
-  padding: 1.125rem;
-  box-shadow: 0 0.25rem 0.9rem rgba(15, 23, 42, 0.07);
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
-}
-
-.host-dashboard .slot-item:hover {
-  transform: translateY(-0.15rem);
-  border-color: rgba(178, 34, 34, 0.35);
-  box-shadow: 0 0.65rem 1.5rem rgba(15, 23, 42, 0.11);
-}
-
-.host-dashboard .slot-item.inventory-card {
-  padding: 0;
-  overflow: hidden;
-  gap: 0;
-  cursor: default;
-}
-
-.inventory-card-media {
-  position: relative;
-  width: 100%;
-  height: 8.5rem;
-  background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
-  overflow: hidden;
-  border-bottom: 0.0625rem solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.inventory-card-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.inventory-card-overlay {
-  position: absolute;
-  inset: 0.65rem 0.65rem auto 0.65rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.inventory-category-badge {
-  background: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(0.25rem);
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999rem;
-}
-
-.inventory-stock-badge {
-  padding: 0.25rem 0.65rem;
-  border-radius: 999rem;
-  font-size: 0.74rem;
-  font-weight: 700;
-  box-shadow: 0 0.125rem 0.35rem rgba(0, 0, 0, 0.12);
-}
-
-.inventory-stock-badge.healthy {
-  background-color: #ecfdf5;
-  color: #065f46;
-  border: 0.0625rem solid #a7f3d0;
-}
-
-.inventory-stock-badge.low {
-  background-color: #fffbeb;
-  color: #92400e;
-  border: 0.0625rem solid #fde68a;
-}
-
-.inventory-stock-badge.empty {
-  background-color: #fef2f2;
-  color: #991b1b;
-  border: 0.0625rem solid #fecaca;
-}
-
-.inventory-card-body {
-  padding: 1rem 1.125rem 1.125rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  flex: 1;
-}
-
-.inventory-card-title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.35;
-  word-break: break-word;
-}
-
-.inventory-sku-chip {
-  display: inline-flex;
-  align-self: flex-start;
-  background: #f8fafc;
-  border: 0.0625rem solid #e2e8f0;
-  color: #475569;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.78rem;
-  font-weight: 600;
-  padding: 0.2rem 0.55rem;
-  border-radius: 0.35rem;
-}
-
-.inventory-aliases-text {
-  margin: 0;
-  font-size: 0.82rem;
-  color: #64748b;
-  line-height: 1.4;
-}
-
-.inventory-metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-  background: #f8fafc;
-  border: 0.0625rem solid #e2e8f0;
-  border-radius: 0.5rem;
-  padding: 0.65rem 0.85rem;
-  margin-top: auto;
-}
-
-.inventory-metric-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.inventory-metric-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
-}
-
-.inventory-metric-value {
-  font-size: 1.1rem;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.inventory-metric-value.healthy {
-  color: #047857;
-}
-
-.inventory-metric-value.low {
-  color: #b45309;
-}
-
-.inventory-metric-value.empty {
-  color: #b91c1c;
-}
-
-.inventory-metric-value.price {
-  color: var(--primary-color);
-}
-
-.inventory-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 0.0625rem solid #f1f5f9;
-}
-
-.stock-log-btn {
-  flex: 1 1 6.5rem;
-  padding: 0.5rem 0.75rem;
-  border: none;
-  border-radius: 0.425rem;
-  background-color: #0f766e;
-  color: #ffffff;
-  font-weight: 600;
-  font-size: 0.84rem;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.stock-log-btn:hover {
-  background-color: #115e59;
-}
-
-.slot-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.slot-preview {
-  width: 5.5rem;
-  height: 4.5rem;
-  object-fit: cover;
-  border-radius: 0.375rem;
-  border: 0.0625rem solid var(--border-color);
-}
-
-.edit-btn,
-.delete-btn {
-  padding: 0.5rem 0.85rem;
-  border: none;
-  border-radius: 0.425rem;
-  color: white;
-  font-weight: 600;
-  font-size: 0.84rem;
-  cursor: pointer;
-  transition: opacity 0.2s ease, background-color 0.2s ease;
-}
-
-.inventory-card-actions .edit-btn,
-.inventory-card-actions .delete-btn {
-  flex: 1 1 4.5rem;
-  margin-right: 0;
-}
-
-.edit-btn {
-  background-color: var(--primary-color);
-  margin-right: 0.5rem;
-}
-
-.delete-btn {
-  background-color: var(--danger-color);
-}
-
-.edit-btn:hover,
-.delete-btn:hover {
-  opacity: 0.9;
-}
-
-.host-dashboard .modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 1rem;
-  z-index: 1000;
-}
-
-.edit-form {
-  background: #ffffff;
-  border-radius: 0.75rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  width: min(92vw, 28rem);
-  max-height: 90dvh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.25);
-}
-
-.bottom-section {
-  width: min(100%, 64rem);
-  margin: 1.5rem auto 0;
-  background: rgba(255, 255, 255, 0.96);
-  border: 0.0625rem solid #e2e8f0;
-  border-radius: 0.875rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  overflow-x: auto;
-  box-shadow: 0 0.25rem 0.9rem rgba(15, 23, 42, 0.07);
-}
-
-.info-table {
-  width: 100%;
-  min-width: 30rem;
-  border-collapse: collapse;
-  background: white;
-}
-
-.info-table th,
-.info-table td {
-  padding: 0.75rem;
-  border: 0.0625rem solid #e2e8f0;
-  text-align: left;
-  font-size: 0.9rem;
-}
-
-.info-table th {
-  background-color: var(--primary-color);
-  color: white;
-}
-
-.success-text {
-  width: min(100%, 64rem);
-  margin: 0.75rem auto;
-  color: #155724;
-  background: #d4edda;
-  padding: 0.65rem 0.85rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-align: center;
-}
-
-.error-text {
-  width: min(100%, 64rem);
-  margin: 0.75rem auto;
-  color: #721c24;
-  background: #f8d7da;
-  padding: 0.65rem 0.85rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-align: center;
-}
-
-.hold-orders-grid {
-  width: min(100%, 64rem);
-  list-style: none;
-  padding: 0;
-  margin: 0 auto 2rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 1.25rem;
 }
 
 .hold-order-card {
-  background: rgba(255, 255, 255, 0.98);
-  border: 0.0625rem solid #e2e8f0;
-  border-top: 0.25rem solid var(--primary-color);
-  border-radius: 0.875rem;
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-left: 0.25rem solid var(--primary-color);
+  border-radius: 0.625rem;
   padding: 1.125rem 1.25rem;
-  box-shadow: 0 0.25rem 0.9rem rgba(15, 23, 42, 0.07);
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.7rem;
   text-align: left;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.15s ease;
 }
 
 .hold-order-card.line-down {
-  border-top-color: #dc2626;
+  border-left-color: var(--danger-color);
 }
 
 .hold-order-card:hover {
-  transform: translateY(-0.15rem);
-  box-shadow: 0 0.65rem 1.5rem rgba(15, 23, 42, 0.11);
+  border-color: var(--border-strong);
 }
 
 .hold-order-header {
@@ -538,98 +202,738 @@
 .hold-urgency-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.22rem 0.65rem;
-  border-radius: 999rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.375rem;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
 .hold-urgency-pill.line-down {
-  background-color: #fef2f2;
-  color: #b91c1c;
-  border: 0.0625rem solid #fecaca;
+  background-color: var(--danger-surface);
+  color: var(--danger-color);
+  border: 0.0625rem solid var(--danger-border);
 }
 
 .hold-urgency-pill.standard {
-  background-color: #f1f5f9;
-  color: #334155;
-  border: 0.0625rem solid #cbd5e1;
+  background-color: var(--surface-muted);
+  color: var(--text-secondary);
+  border: 0.0625rem solid var(--border-color);
 }
 
 .hold-payment-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.22rem 0.6rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999rem;
   font-size: 0.74rem;
-  font-weight: 700;
-  background-color: #eef2ff;
-  color: #3730a3;
-  border: 0.0625rem solid #c7d2fe;
+  font-weight: 600;
+  background-color: var(--surface-subtle);
+  color: var(--text-secondary);
+  border: 0.0625rem solid var(--border-color);
 }
 
 .hold-order-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-dark);
   line-height: 1.35;
-  word-break: break-word;
 }
 
 .hold-order-buyer {
-  font-size: 0.86rem;
-  color: #334155;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
   font-weight: 600;
-  padding-top: 0.45rem;
-  border-top: 0.0625rem solid #f1f5f9;
 }
 
 .hold-order-zone {
   font-weight: 500;
-  color: #64748b;
+  color: var(--text-light);
 }
 
 .hold-order-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
-  background: #f8fafc;
-  border: 0.0625rem solid #e2e8f0;
+  background: var(--surface-subtle);
+  border: 0.0625rem solid var(--border-color);
   border-radius: 0.5rem;
   padding: 0.6rem 0.8rem;
   margin-top: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .hold-order-footer {
   padding-top: 0.5rem;
-  border-top: 0.0625rem solid #f1f5f9;
+  border-top: 0.0625rem solid var(--border-color);
 }
 
 .hold-empty-card {
-  width: min(100%, 64rem);
-  margin: 0 auto 1.5rem;
-  background: rgba(255, 255, 255, 0.95);
-  border: 0.0625rem solid #e2e8f0;
-  border-radius: 0.75rem;
+  width: 100%;
+  margin: 0;
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.625rem;
   padding: 1.25rem;
   text-align: center;
-  color: #475569;
+  color: var(--text-light);
   font-weight: 500;
+}
+
+/* 4. Inventory Filter Bar + 3-Column Grid */
+.inventory-toolbar {
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.625rem;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.inventory-search-input {
+  flex: 1 1 16rem;
+  height: 2.35rem;
+  padding: 0 0.85rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.5rem;
+  background-color: var(--input-bg);
+  color: var(--text-dark);
+  font-size: 0.875rem;
+}
+
+.inventory-search-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.inventory-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.inv-filter-chip {
+  height: 2.2rem;
+  padding: 0 0.85rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 999rem;
+  background-color: var(--card-bg);
+  color: var(--text-light);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-filter-chip.active {
+  background-color: var(--text-dark);
+  border-color: var(--text-dark);
+  color: var(--bg-color);
+}
+
+.host-dashboard .slot-list {
+  width: 100%;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.host-dashboard .slot-item.inventory-card {
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.625rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  cursor: default;
+  transition: border-color 0.15s ease;
+}
+
+.host-dashboard .slot-item.inventory-card.is-empty {
+  border-color: var(--danger-border);
+  background-color: var(--danger-surface);
+}
+
+.host-dashboard .slot-item.inventory-card:hover {
+  border-color: var(--border-strong);
+}
+
+.inventory-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+  border: 0.0625rem solid var(--border-color);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inventory-card-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.35rem;
+  display: block;
+}
+
+.inventory-stock-badge {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-stock-badge.healthy {
+  background-color: var(--success-surface);
+  color: var(--success-text);
+  border: 0.0625rem solid var(--success-border);
+}
+
+.inventory-stock-badge.low {
+  background-color: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+  border: 0.0625rem solid rgba(217, 119, 6, 0.35);
+}
+
+.inventory-stock-badge.empty {
+  background-color: var(--danger-surface);
+  color: var(--danger-color);
+  border: 0.0625rem solid var(--danger-border);
+}
+
+.inventory-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex: 1;
+  text-align: left;
+}
+
+.inventory-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.7em;
+}
+
+.inventory-sku-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-light);
+}
+
+.inventory-sku-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.inventory-aliases-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inventory-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  background: var(--surface-subtle);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  margin-top: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.inventory-metric-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-light);
+}
+
+.inventory-metric-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.inventory-metric-value.healthy {
+  color: var(--success-text);
+}
+
+.inventory-metric-value.low {
+  color: #b45309;
+}
+
+.inventory-metric-value.empty {
+  color: var(--danger-color);
+}
+
+.inventory-metric-value.price {
+  color: var(--text-dark);
+}
+
+/* Simplified Inventory Card Actions + Overflow Menu */
+.inventory-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 0.0625rem solid var(--border-color);
+}
+
+.stock-log-btn {
+  flex: 1 1 auto;
+  height: 2.2rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--primary-color);
+  border-radius: 0.45rem;
+  background-color: var(--card-bg);
+  color: var(--primary-color);
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stock-log-btn:hover {
+  background-color: var(--primary-color);
+  color: #ffffff;
+}
+
+.inv-ghost-btn {
+  height: 2.2rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.45rem;
+  background-color: transparent;
+  color: var(--text-dark);
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.inv-ghost-btn:hover {
+  background-color: var(--surface-muted);
+}
+
+.overflow-menu-wrap {
+  position: relative;
+}
+
+.overflow-trigger-btn {
+  height: 2.2rem;
+  width: 2.2rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.45rem;
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.overflow-trigger-btn:hover {
+  background-color: var(--surface-muted);
+}
+
+.overflow-menu-popover {
+  position: absolute;
+  bottom: 2.5rem;
+  right: 0;
+  min-width: 7.5rem;
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 0.3rem;
+  box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.14);
+  z-index: 50;
+}
+
+.overflow-delete-btn {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: none;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--danger-color);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.overflow-delete-btn:hover {
+  background-color: var(--danger-surface);
+}
+
+/* 5. Digital Bills Table */
+.bottom-section {
+  width: 100%;
+  margin: 0;
+  background: var(--card-bg);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.625rem;
+  padding: clamp(1rem, 2.5vw, 1.35rem);
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.info-table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-table th,
+.info-table td {
+  padding: 0.75rem 0.9rem;
+  border-bottom: 0.0625rem solid var(--border-color);
+  text-align: left;
+  font-size: 0.875rem;
+  color: var(--text-dark);
+}
+
+.info-table th {
+  background-color: var(--surface-subtle);
+  color: var(--text-light);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bills-empty-state {
+  background: var(--surface-subtle);
+  border: 0.0625rem dashed var(--border-strong);
+  border-radius: 0.5rem;
+  padding: 1.35rem 1rem;
+  text-align: center;
+  color: var(--text-light);
+  font-size: 0.9rem;
+}
+
+/* Shared Form & Drawer Modal Styles */
+.form-input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 0.8rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--input-bg);
+  color: var(--text-dark);
+  font-size: 0.9rem;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.submit-btn {
+  padding: 0.65rem 1.15rem;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color 0.15s ease;
+}
+
+.submit-btn:hover {
+  background-color: var(--primary-hover);
+}
+
+.edit-btn,
+.delete-btn {
+  padding: 0.5rem 0.85rem;
+  border: none;
+  border-radius: 0.45rem;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.edit-btn {
+  background-color: var(--primary-color);
+}
+
+.delete-btn {
+  background-color: var(--danger-color);
+}
+
+.host-dashboard .modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem;
+  z-index: 10000;
+}
+
+.edit-form {
+  background: var(--card-bg);
+  color: var(--text-dark);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.75rem;
+  padding: clamp(1.125rem, 3vw, 1.65rem);
+  width: min(94vw, 28rem);
+  max-height: 90dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  text-align: left;
+}
+
+.edit-form.add-part-drawer {
+  width: min(94vw, 42rem);
+}
+
+.drawer-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 0.0625rem solid var(--border-color);
+}
+
+.drawer-header-row h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.drawer-close-btn {
+  width: 2rem;
+  height: 2rem;
+  border: 0.0625rem solid var(--border-strong);
+  border-radius: 0.45rem;
+  background: var(--surface-subtle);
+  color: var(--text-dark);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.drawer-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.drawer-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.store-defaults-banner {
+  background: var(--surface-subtle);
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.store-settings-toggle {
+  background: transparent;
+  border: none;
+  color: var(--primary-color);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+.image-dropzone {
+  border: 0.0625rem dashed var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--surface-subtle);
+  padding: 1rem;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+  color: var(--text-light);
+}
+
+.image-dropzone.dragging {
+  border-color: var(--primary-color);
+  background: var(--danger-surface);
+}
+
+.uploaded-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+}
+
+.uploaded-image-container {
+  position: relative;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 0.375rem;
+  overflow: hidden;
+  border: 0.0625rem solid var(--border-color);
+}
+
+.uploaded-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.remove-image-btn {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  background: rgba(220, 38, 38, 0.92);
+  color: #ffffff;
+  border: none;
+  border-radius: 50%;
+  width: 1.35rem;
+  height: 1.35rem;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.uploaded-qrcode {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.qr-preview {
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+  border: 0.0625rem solid var(--border-color);
+  border-radius: 0.375rem;
+  background: #ffffff;
+  padding: 0.2rem;
+}
+
+.success-text {
+  width: 100%;
+  margin: 0;
+  color: var(--success-text);
+  background: var(--success-surface);
+  border: 0.0625rem solid var(--success-border);
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.error-text {
+  width: 100%;
+  margin: 0;
+  color: var(--danger-color);
+  background: var(--danger-surface);
+  border: 0.0625rem solid var(--danger-border);
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+@media (max-width: 64rem) {
+  .host-dashboard .slot-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 48rem) {
   .host-dashboard {
-    background-attachment: scroll;
-    padding: 1rem;
+    padding: 1rem 0.875rem 5.5rem;
   }
 
-  .edit-btn,
-  .delete-btn,
-  .stock-log-btn {
+  .supplier-header-bar,
+  .hold-orders-grid,
+  .host-dashboard .slot-list,
+  .drawer-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .supplier-header-actions {
     width: 100%;
-    margin-right: 0;
+  }
+
+  .btn-supplier-primary,
+  .btn-supplier-outline {
+    flex: 1 1 auto;
+    text-align: center;
   }
 }
