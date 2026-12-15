@@ -42,6 +42,20 @@ const PART_CATEGORIES = [
   "Fasteners & Other",
 ];
 
+const CATEGORY_FALLBACK_IMAGES = {
+  Bearings: "/part-images/bearings.jpg",
+  "Proximity Sensors": "/part-images/proximity-sensors.jpg",
+  "V-Belts": "/part-images/v-belts.jpg",
+  "Solenoid Valves": "/part-images/solenoid-valves.jpg",
+  "PLC Modules": "/part-images/plc-modules.jpg",
+};
+
+const PAYMENT_MODE_LABELS = {
+  upi: "UPI",
+  challan: "Challan / Pickup",
+  gateway: "Online Gateway",
+};
+
 const INITIAL_PART_FORM = {
   part_name: "",
   part_number: "",
@@ -567,33 +581,89 @@ export default function HostDashboard({ userName }) {
       {/* Pending Part Hold Orders Awaiting Approval & Bill / Challan Generation */}
       <h3 className="section-title">Pending Hold Orders (Bill & Challan)</h3>
       {holdOrders.length === 0 ? (
-        <p>No pending hold orders awaiting approval.</p>
+        <p className="hold-empty-card">
+          No pending hold orders awaiting approval.
+        </p>
       ) : (
-        <ul className="slot-list">
-          {holdOrders.map((order) => (
-            <li key={order.id} className="slot-item">
-              <h4>{order.part_name || order.part?.part_name}</h4>
-              <p>
-                <strong>Buyer:</strong>{" "}
-                {order.buyer?.name || order.buyer_org_id}
-              </p>
-              <p>
-                <strong>Qty Needed:</strong> {order.qty_needed} •{" "}
-                <strong>Urgency:</strong>{" "}
-                {order.urgency === "line_down" ? "Line Down" : "Standard"}
-              </p>
-              <p>
-                <strong>Preferred Payment:</strong> {order.payment_mode}
-              </p>
-              <button
-                type="button"
-                className="submit-btn"
-                onClick={() => setBillingOrder(order)}
+        <ul className="hold-orders-grid">
+          {holdOrders.map((order) => {
+            const isLineDownOrder = order.urgency === "line_down";
+            const partNum = order.part_number || order.part?.part_number;
+            const unitPrice = Number(
+              order.unit_price ?? order.part?.unit_price ?? 0
+            );
+            const qty = Number(order.qty_needed || 1);
+            const estTotal = Math.round(unitPrice * qty * 100) / 100;
+            const paymentLabel =
+              PAYMENT_MODE_LABELS[order.payment_mode] ||
+              order.payment_mode ||
+              "UPI";
+
+            return (
+              <li
+                key={order.id}
+                className={`hold-order-card ${
+                  isLineDownOrder ? "line-down" : "standard"
+                }`}
               >
-                Approve & Generate Bill / Challan
-              </button>
-            </li>
-          ))}
+                <div className="hold-order-header">
+                  <span
+                    className={`hold-urgency-pill ${
+                      isLineDownOrder ? "line-down" : "standard"
+                    }`}
+                  >
+                    {isLineDownOrder ? "Line Down" : "Standard Hold"}
+                  </span>
+                  <span className="hold-payment-pill">{paymentLabel}</span>
+                </div>
+
+                <h4 className="hold-order-title">
+                  {order.part_name || order.part?.part_name}
+                </h4>
+
+                {partNum && (
+                  <span className="inventory-sku-chip">Part # {partNum}</span>
+                )}
+
+                <div className="hold-order-buyer">
+                  <span>
+                    Buyer: {order.buyer?.name || order.buyer_org_id}
+                  </span>
+                  {order.buyer?.industrial_zone && (
+                    <span className="hold-order-zone">
+                      {" "}
+                      • {order.buyer.industrial_zone}
+                    </span>
+                  )}
+                </div>
+
+                <div className="hold-order-metrics">
+                  <div className="inventory-metric-cell">
+                    <span className="inventory-metric-label">Qty Needed</span>
+                    <span className="inventory-metric-value">
+                      {qty} unit{qty === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <div className="inventory-metric-cell">
+                    <span className="inventory-metric-label">Est. Total</span>
+                    <span className="inventory-metric-value price">
+                      ₹{estTotal}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="hold-order-footer">
+                  <button
+                    type="button"
+                    className="submit-btn"
+                    onClick={() => setBillingOrder(order)}
+                  >
+                    Approve & Generate Bill / Challan
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -603,52 +673,104 @@ export default function HostDashboard({ userName }) {
         <p>{t.noSlots}</p>
       ) : (
         <ul className="slot-list">
-          {parts.map((part) => (
-            <li key={part.id} className="slot-item">
-              <h4>{part.part_name}</h4>
-              <p>
-                <strong>Part Number:</strong> {part.part_number}
-              </p>
-              <p>
-                <strong>Category:</strong> {part.category}
-              </p>
-              {Array.isArray(part.aliases) && part.aliases.length > 0 && (
-                <p>
-                  <strong>Aliases:</strong> {part.aliases.join(", ")}
-                </p>
-              )}
-              <p>
-                <strong>Internal Stock Quantity:</strong> {part.quantity}
-              </p>
-              <p>
-                <strong>{t.pricePerSlotLabel}</strong> ₹{part.unit_price}
-              </p>
+          {parts.map((part) => {
+            const qtyNum = Number(part.quantity || 0);
+            const stockTone =
+              qtyNum <= 0 ? "empty" : qtyNum <= 5 ? "low" : "healthy";
+            const stockLabel =
+              qtyNum <= 0
+                ? "Out of Stock"
+                : qtyNum <= 5
+                ? "Low Stock"
+                : "In Stock";
+            const cardImage =
+              part.image_url || CATEGORY_FALLBACK_IMAGES[part.category];
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                <button
-                  type="button"
-                  onClick={() => openStockModal(part)}
-                  className="edit-btn"
-                >
-                  + Add Stock
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleEditClick(part)}
-                  className="edit-btn"
-                >
-                  {t.editBtn}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(part.id)}
-                  className="delete-btn"
-                >
-                  {t.deleteBtn}
-                </button>
-              </div>
-            </li>
-          ))}
+            return (
+              <li key={part.id} className="slot-item inventory-card">
+                <div className="inventory-card-media">
+                  {cardImage ? (
+                    <img
+                      src={cardImage}
+                      alt={part.part_name}
+                      className="inventory-card-image"
+                      onError={(e) => {
+                        e.target.style.display = "none";
+                      }}
+                    />
+                  ) : (
+                    <span className="slot-placeholder">
+                      {part.category || "Industrial Spare Part"}
+                    </span>
+                  )}
+                  <div className="inventory-card-overlay">
+                    <span className="inventory-category-badge">
+                      {part.category || "Spare Part"}
+                    </span>
+                    <span className={`inventory-stock-badge ${stockTone}`}>
+                      {stockLabel}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="inventory-card-body">
+                  <h4 className="inventory-card-title">{part.part_name}</h4>
+                  <span className="inventory-sku-chip">
+                    Part # {part.part_number}
+                  </span>
+
+                  {Array.isArray(part.aliases) && part.aliases.length > 0 && (
+                    <p className="inventory-aliases-text">
+                      <strong>Aliases:</strong> {part.aliases.join(", ")}
+                    </p>
+                  )}
+
+                  <div className="inventory-metrics-grid">
+                    <div className="inventory-metric-cell">
+                      <span className="inventory-metric-label">
+                        Internal Stock
+                      </span>
+                      <span className={`inventory-metric-value ${stockTone}`}>
+                        {qtyNum} units
+                      </span>
+                    </div>
+                    <div className="inventory-metric-cell">
+                      <span className="inventory-metric-label">
+                        Unit Price
+                      </span>
+                      <span className="inventory-metric-value price">
+                        ₹{part.unit_price}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="inventory-card-actions">
+                    <button
+                      type="button"
+                      onClick={() => openStockModal(part)}
+                      className="stock-log-btn"
+                    >
+                      + Add Stock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEditClick(part)}
+                      className="edit-btn"
+                    >
+                      {t.editBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(part.id)}
+                      className="delete-btn"
+                    >
+                      {t.deleteBtn}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 

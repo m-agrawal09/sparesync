@@ -222,10 +222,12 @@ export default function UserDashboard({ userName }) {
               <div
                 style={{
                   width: "min(100%, 64rem)",
-                  background: "rgba(255, 255, 255, 0.92)",
-                  padding: "1rem",
-                  borderRadius: "0.5rem",
-                  marginBottom: "1rem",
+                  background: "rgba(255, 255, 255, 0.96)",
+                  border: "0.0625rem solid #e2e8f0",
+                  padding: "1.125rem",
+                  borderRadius: "0.875rem",
+                  boxShadow: "0 0.25rem 0.9rem rgba(15, 23, 42, 0.06)",
+                  marginBottom: "0.5rem",
                   display: "flex",
                   flexDirection: "column",
                   gap: "0.75rem",

@@ -30,14 +30,15 @@ export default function SlotList({ slots, onSelect }) {
         const partTitle = slot.part_name || slot.address;
         const partNumber = slot.part_number;
         const category = slot.category;
-        const roleLabel =
-          ROLE_LABELS[slot.org_role] || slot.org_role || "Supplier";
+        const roleKey = slot.org_role || "";
+        const roleLabel = ROLE_LABELS[roleKey] || roleKey || "Supplier";
         const unitPrice = slot.unit_price ?? slot.price ?? 0;
         const isAvailable =
           typeof slot.is_available === "boolean"
             ? slot.is_available
             : Boolean(slot.active ?? true);
         const images = Array.isArray(slot.images) ? slot.images : [];
+        const fallbackImg = slot.image_url || CATEGORY_FALLBACK_IMAGES[category];
 
         return (
           <li
@@ -47,7 +48,7 @@ export default function SlotList({ slots, onSelect }) {
             title={t.clickForDetails}
           >
             <div className="slot-content">
-              {/* Part Thumbnail */}
+              {/* Top Media Banner with Category & Availability Pill Overlay */}
               <div className="slot-thumbnail">
                 {images.length > 0 ? (
                   images.map((fileId) => (
@@ -61,9 +62,9 @@ export default function SlotList({ slots, onSelect }) {
                       }}
                     />
                   ))
-                ) : (slot.image_url || CATEGORY_FALLBACK_IMAGES[category]) ? (
+                ) : fallbackImg ? (
                   <img
-                    src={slot.image_url || CATEGORY_FALLBACK_IMAGES[category]}
+                    src={fallbackImg}
                     alt={partTitle || "Spare Part"}
                     className="slot-image"
                     onError={(e) => {
@@ -72,66 +73,64 @@ export default function SlotList({ slots, onSelect }) {
                   />
                 ) : (
                   <span className="slot-placeholder">
-                    {category || "Spare Part"}
+                    {category || "Industrial Spare Part"}
                   </span>
                 )}
-              </div>
 
-              {/* Public Part Card Info (hides exact stock quantities) */}
-              <div className="slot-info">
-                <h4 className="slot-address">{partTitle}</h4>
-                {partNumber && (
-                  <p>
-                    <strong>Part #:</strong> {partNumber}
-                  </p>
-                )}
-                {category && (
-                  <p>
-                    <strong>Category:</strong> {category}
-                  </p>
-                )}
-                {slot.org_name && (
-                  <p>
-                    {slot.org_name}{" "}
-                    <span
-                      style={{
-                        display: "inline-block",
-                        padding: "0.1rem 0.45rem",
-                        borderRadius: "0.25rem",
-                        fontSize: "0.75rem",
-                        fontWeight: 600,
-                        backgroundColor: "#eef2f7",
-                        color: "#333333",
-                      }}
-                    >
-                      {roleLabel}
-                    </span>
-                  </p>
-                )}
-                <p>
-                  {slot.industrial_zone ? `${slot.industrial_zone}` : ""}
-                  {typeof slot.distance_km === "number"
-                    ? `${slot.industrial_zone ? " • " : ""}${slot.distance_km} km`
-                    : ""}
-                </p>
-                <p>
+                <div className="part-media-overlay">
+                  <span className="part-category-chip">
+                    {category || "Spare Part"}
+                  </span>
                   <span
-                    style={{
-                      display: "inline-block",
-                      padding: "0.15rem 0.55rem",
-                      borderRadius: "999rem",
-                      fontSize: "0.8rem",
-                      fontWeight: 600,
-                      backgroundColor: isAvailable ? "#d4edda" : "#f8d7da",
-                      color: isAvailable ? "#155724" : "#721c24",
-                    }}
+                    className={`part-status-pill ${
+                      isAvailable ? "available" : "out-of-stock"
+                    }`}
                   >
                     {isAvailable ? "Available" : "Out of Stock"}
                   </span>
-                </p>
-                <p>
-                  {t.price} ₹{unitPrice}
-                </p>
+                </div>
+              </div>
+
+              {/* Public Part Card Body (never exposes raw stock quantity) */}
+              <div className="slot-info">
+                <h4 className="slot-address">{partTitle}</h4>
+
+                {partNumber && (
+                  <span className="part-sku-badge">Part # {partNumber}</span>
+                )}
+
+                <div className="part-supplier-box">
+                  {slot.org_name && (
+                    <div className="part-supplier-row">
+                      <span>{slot.org_name}</span>
+                      <span className={`part-role-badge ${roleKey}`}>
+                        {roleLabel}
+                      </span>
+                    </div>
+                  )}
+
+                  {(slot.industrial_zone ||
+                    typeof slot.distance_km === "number") && (
+                    <p className="part-zone-distance">
+                      {slot.industrial_zone && (
+                        <span>{slot.industrial_zone}</span>
+                      )}
+                      {typeof slot.distance_km === "number" && (
+                        <span className="part-distance-tag">
+                          {slot.distance_km} km away
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </div>
+
+                <div className="part-card-footer">
+                  <div className="part-price-group">
+                    <span className="part-price-value">₹{unitPrice}</span>
+                    <span className="part-price-unit">/ unit</span>
+                  </div>
+                  <span className="part-cta-pill">Request / Hold →</span>
+                </div>
               </div>
             </div>
           </li>
