@@ -1,55 +1,84 @@
 const express = require('express');
 const router = express.Router();
-const User = require('../models/User');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const axios = require('axios');
+
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vsumlsdanklsnmwmdiek.supabase.co';
+const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_GqsiZ5wNpXlGCKmcyHvTKg_zTiB5jzy';
+
+const supabaseHeaders = {
+  apikey: SUPABASE_KEY,
+  Authorization: `Bearer ${SUPABASE_KEY}`,
+  'Content-Type': 'application/json',
+};
 
 router.post('/register', async (req, res) => {
+  const { name, email, password, role, phone, aadhar } = req.body;
   try {
-    const { name, email, password, role, aadhar, phone } = req.body;
-
-    // Validate role
-    if (!['user', 'host', 'admin'].includes(role)) {
-      return res.status(400).json({ error: 'Invalid role' });
+    if (!email || !password || !name) {
+      return res.status(400).json({ error: 'Name, email, and password are required' });
     }
 
-    // Check if email already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) return res.status(400).json({ error: 'Email already registered' });
+    const existingRes = await axios.get(
+      `${SUPABASE_URL}/rest/v1/users?email=eq.${encodeURIComponent(email)}&select=id`,
+      { headers: supabaseHeaders }
+    );
+    if (Array.isArray(existingRes.data) && existingRes.data.length > 0) {
+      return res.status(400).json({ error: 'User already exists' });
+    }
 
-    // Hash password
-    const hashedPass = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const insertRes = await axios.post(
+      `${SUPABASE_URL}/rest/v1/users`,
+      {
+        name,
+        email,
+        password: hashedPassword,
+        role: role || 'user',
+        phone: phone || null,
+        aadhar: aadhar || null,
+      },
+      {
+        headers: {
+          ...supabaseHeaders,
+          Prefer: 'return=representation',
+        },
+      }
+    );
 
-    // Create new user
-    const user = new User({ name, email, password: hashedPass, role, aadhar, phone });
-    await user.save();
+    const user = Array.isArray(insertRes.data) ? insertRes.data[0] : insertRes.data;
+    const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, {
+      expiresIn: '1h',
+    });
 
-    res.status(201).json({ message: 'User registered successfully' });
+    res.status(201).json({ token, userId: user.id, role: user.role });
   } catch (err) {
-    console.error(err);
+    console.error('Register error:', err.response?.data || err.message);
     res.status(500).json({ error: 'Registration failed' });
   }
 });
 
 router.post('/login', async (req, res) => {
+  const { email, password } = req.body;
   try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(401).json({ error: 'User not found' });
-
-    const validPass = await bcrypt.compare(password, user.password);
-    if (!validPass) return res.status(401).json({ error: 'Invalid password' });
-
-    const token = jwt.sign(
-      { userId: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '1d' }
+    const userRes = await axios.get(
+      `${SUPABASE_URL}/rest/v1/users?email=eq.${encodeURIComponent(email)}&select=*`,
+      { headers: supabaseHeaders }
     );
+    const user = Array.isArray(userRes.data) ? userRes.data[0] : null;
+    if (!user) return res.status(400).json({ error: 'User not found' });
 
-    res.json({ message: 'Login successful', token, role: user.role, name: user.name });
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) return res.status(400).json({ error: 'Invalid credentials' });
+
+    const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, {
+      expiresIn: '1h',
+    });
+
+    res.json({ token, userId: user.id, role: user.role });
   } catch (err) {
-    console.log('login error: ',err);
-    console.error('Login error:', err);
+    console.error('Login error:', err.response?.data || err.message);
     res.status(500).json({ error: 'Login failed' });
   }
 });
