@@ -26,9 +26,11 @@ const { getMongoUri } = require('./utils/mongo');
 const mongoUri = getMongoUri();
 // MongoDB connection
 console.log("starting connection with mongodb...")
-mongoose.connect(mongoUri)
-  .then(() => console.log('MongoDB connected'))
-  .catch(err => console.error('MongoDB connection error:', err));
+if (mongoUri && (mongoUri.startsWith('mongodb://') || mongoUri.startsWith('mongodb+srv://'))) {
+  mongoose.connect(mongoUri)
+    .then(() => console.log('MongoDB connected'))
+    .catch(err => console.error('MongoDB connection error:', err));
+}
 
 
 
