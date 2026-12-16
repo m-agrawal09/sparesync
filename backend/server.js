@@ -10,18 +10,8 @@ dotenv.config();
 const app = express();
 
 app.use(cors({
-  origin: function(origin, callback) {
-    // Allow localhost during dev
-    if (!origin || origin.startsWith('http://localhost')) {
-      return callback(null, true);
-    }
-    // Allow any devotee-ease-parktechies subdomain on vercel.app
-    if (/^https:\/\/devotee-ease-parktechies.*\.vercel\.app$/.test(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error('Not allowed by CORS'), false);
-  },
-  methods: ['GET','POST','PUT','DELETE','OPTIONS'],
+  origin: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   credentials: true
 }));
 
