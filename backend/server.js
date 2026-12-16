@@ -75,9 +75,6 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Start server
 const PORT = process.env.PORT || 5000;
-app.get('/', (req, res) => {
-  res.send('Server is running');
-});
 // Serve favicon if exists
 app.use('/favicon.ico', express.static(path.join(__dirname, 'public', 'favicon.ico')));
 
@@ -86,10 +83,24 @@ app.get('/api/hello', (req, res) => {
   res.json({ message: "Hello from backend" });
 });
 
-app.listen(PORT, () => console.log(`Server started on port ${PORT}`));
-
 const chatbotRoutes = require('./routes/chatbot');
 app.use('/api/chatbot', chatbotRoutes);
+
+// Serve React frontend build on the same origin in production
+const fs = require('fs');
+const frontendBuildPath = path.join(__dirname, '..', 'frontend-app', 'build');
+if (fs.existsSync(frontendBuildPath)) {
+  app.use(express.static(frontendBuildPath));
+  app.get('/{*splat}', (req, res) => {
+    res.sendFile(path.join(frontendBuildPath, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.send('Server is running');
+  });
+}
+
+app.listen(PORT, () => console.log(`Server started on port ${PORT}`));
 //   }
 
 //   catch (err) {

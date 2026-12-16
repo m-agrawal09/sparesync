@@ -4,7 +4,8 @@
   "description": "SpareSync - Industrial Spare Parts Discovery & Inventory",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "build": "npm install --prefix backend && npm install --prefix frontend-app && npm run build --prefix frontend-app",
+    "start": "npm start --prefix backend"
   },
   "dependencies": {
     "axios": "^1.11.0",

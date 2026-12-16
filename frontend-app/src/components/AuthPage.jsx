@@ -10,7 +10,7 @@ import "../styles/AuthPage.css";
 import { useLanguage } from "./LanguageContext"; 
 import texts from "../translations/AuthPage";
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:5000";  // ✅ 2. FALLBACK
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || (process.env.NODE_ENV === "production" ? "" : "http://localhost:5001");
 const backendURL = `${API_BASE_URL}/api/auth`;
 
 export default function AuthPage() {
